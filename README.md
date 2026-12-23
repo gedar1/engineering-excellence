@@ -36,7 +36,15 @@ La aplicación usa `data/questions.sqlite` por defecto. Se puede cambiar con `DA
 DATABASE_PATH=data/local.sqlite pnpm dev
 ```
 
-La configuración permitida está limitada a `DATABASE_PATH`, `HOST` y `PORT`. `.env.example` documenta valores no sensibles; el servidor no carga credenciales ni proveedores externos. `PORT` debe ser un entero entre 1 y 65535. Una configuración inválida detiene el arranque e identifica solo el nombre de la variable, nunca su valor.
+La configuración permitida está limitada a `DATABASE_PATH`, `HOST` y `PORT`. `.env.example` documenta valores no sensibles; el servidor no carga credenciales ni proveedores externos.
+
+| Variable        | Propósito           | Regla operativa                                                                   |
+| --------------- | ------------------- | --------------------------------------------------------------------------------- |
+| `DATABASE_PATH` | Ruta de SQLite      | Ruta local o de volumen; no debe apuntar a un secreto ni a una ruta no escribible |
+| `HOST`          | Interfaz de escucha | Valor explícito, como `127.0.0.1` en local o `0.0.0.0` en Docker                  |
+| `PORT`          | Puerto HTTP         | Entero entre 1 y 65535                                                            |
+
+No se aceptan variables de proveedor, claves API ni contraseñas como parte del contrato de configuración de esta iteración. Una configuración inválida detiene el arranque e identifica solo el nombre de la variable, nunca su valor.
 
 Para ejecutar la versión compilada: `pnpm build` y luego `pnpm start`. El servidor escucha en `http://localhost:3000`; también se pueden configurar `PORT` y `HOST`.
 
