@@ -32,4 +32,6 @@ jobs:
       - name: Build
         run: pnpm build
       - name: Evaluation quality gate
+        env:
+          EVAL_MIN_PASS_RATE: 1
         run: pnpm eval
