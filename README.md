@@ -30,6 +30,33 @@ DATABASE_PATH=data/local.sqlite pnpm dev
 
 Para ejecutar la versión compilada: `pnpm build` y luego `pnpm start`. El servidor escucha en `http://localhost:3000`; también se pueden configurar `PORT` y `HOST`.
 
+### Diagnóstico local
+
+Ejecuta los comandos desde la carpeta `engineering-excellence`, porque la ruta relativa de la base se resuelve respecto al directorio de trabajo:
+
+```bash
+cd C:/Users/GermanDarioArbelaez/Documents/Cursos/practice_ia_gedar/engineering-excellence
+pnpm dev
+curl.exe --max-time 10 http://127.0.0.1:3000/health
+curl.exe --max-time 10 -X POST http://127.0.0.1:3000/questions -H "content-type: application/json" -d '{"question":"¿Qué es Fastify?"}'
+curl.exe --max-time 10 http://127.0.0.1:3000/questions
+```
+
+Comprueba `/health` antes de probar preguntas. Si no responde, verifica quién ocupa el puerto 3000 antes de iniciar otro servidor:
+
+```bash
+netstat -ano | findstr :3000
+```
+
+En PowerShell también puedes usar `Get-NetTCPConnection -LocalPort 3000` y consultar el proceso con `Get-Process -Id <PID>`. Detén el proceso o contenedor que no pertenezca a este proyecto, o configura otro `PORT` para la prueba. Una respuesta `{"error":"Not found"}` en `/questions` suele indicar que el puerto apunta a otra aplicación, no que SQLite haya perdido datos.
+
+La ruta predeterminada efectiva es `data/questions.sqlite`, relativa al directorio desde el que se ejecuta `pnpm dev`; `DATABASE_PATH` puede cambiarla, por ejemplo `DATABASE_PATH=data/local.sqlite pnpm dev`. Para inspeccionar la base sin modificarla, consulta el archivo que corresponda a esa variable:
+
+```bash
+sqlite3 data/questions.sqlite "SELECT name, type FROM sqlite_master WHERE type IN ('table','index') ORDER BY name;"
+sqlite3 data/questions.sqlite "SELECT id, question, answer FROM questions ORDER BY id;"
+```
+
 ## API
 
 `POST /questions` recibe un objeto JSON con una propiedad `question` de texto no vacío de hasta 1000 caracteres. Responde con la pregunta y una respuesta simulada:
