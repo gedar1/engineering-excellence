@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../src/app.js';
+describe('API', () => {
+  let app: FastifyInstance;
+  beforeEach(() => {
+    app = buildApp();
+  });
+  afterEach(async () => {
+    await app.close();
+  });
+  it('returns a healthy status', async () => {
+    const response = await app.inject({ method: 'GET', url: '/health' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'ok' });
+  });
+  it('returns a simulated answer for a valid question', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      payload: { question: 'What is Fastify?' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      question: 'What is Fastify?',
+      answer: 'This is a simulated answer for the first iteration.',
+    });
+  });
+  it('rejects malformed JSON with a client error', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"question":',
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+  });
+
+  it('rejects unsupported content types with a client error', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      headers: { 'content-type': 'text/plain' },
+      payload: '{"question":"valid"}',
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+  });
+
+  it.each<[unknown, string]>([
+    [{}, 'missing question'],
+    [{ question: '' }, 'empty question'],
+    [{ question: 42 }, 'wrong question type'],
+    [{ question: 'valid', extra: true }, 'unknown property'],
+  ])('rejects %s (%s)', async (payload) => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      payload: payload as Record<string, unknown>,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+  });
+});
