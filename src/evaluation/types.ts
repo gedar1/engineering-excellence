@@ -33,14 +33,21 @@ export interface EvaluationCaseResult {
   status: EvaluationCaseStatus;
   latencyMs: number;
   output?: LanguageModelOutput;
+  usage?: LanguageModelOutput['usage'];
   error?: string;
 }
 
+export type EvaluationCostStatus = 'unavailable' | 'configured';
+
 export interface EvaluationCost {
-  status: 'unavailable' | 'configured';
+  status: EvaluationCostStatus;
   amount?: number;
-  currency?: string;
+  averageAmount?: number;
+  currency?: 'USD';
+  unit?: 'USD_PER_1K_TOKENS';
 }
+
+export type EvaluationTokenStatus = 'available' | 'unavailable';
 
 export interface EvaluationMetrics {
   executed: number;
@@ -50,6 +57,12 @@ export interface EvaluationMetrics {
   passRate: number;
   totalLatencyMs: number;
   averageLatencyMs: number;
+  tokenStatus: EvaluationTokenStatus;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedCost: number | undefined;
+  averageEstimatedCost: number | undefined;
 }
 
 export interface EvaluationQualityGate {

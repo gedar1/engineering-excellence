@@ -27,10 +27,22 @@ describe('LanguageModel', () => {
     expect(model.generate({ question: 'What is Fastify?' })).toEqual({
       answer: 'This is a simulated answer for the first iteration.',
       modelName: 'fake-language-model',
+      usage: {
+        inputTokens: 4,
+        outputTokens: 13,
+        totalTokens: 17,
+        source: 'estimated',
+      },
     });
     expect(model.generate({ question: 'Another question' })).toEqual({
       answer: 'This is a simulated answer for the first iteration.',
       modelName: 'fake-language-model',
+      usage: {
+        inputTokens: 4,
+        outputTokens: 13,
+        totalTokens: 17,
+        source: 'estimated',
+      },
     });
   });
 });

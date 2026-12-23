@@ -1,4 +1,5 @@
 import type { LanguageModel } from '../types/language-model.js';
+import { CostModel } from './cost-model.js';
 import type {
   EvaluationCase,
   EvaluationCaseResult,
@@ -11,7 +12,9 @@ export const DEFAULT_MIN_PASS_RATE = 1;
 
 export interface EvaluationRunnerOptions {
   now?: () => number;
+  /** Legacy precomputed cost support for callers that already own cost data. */
   cost?: EvaluationCost;
+  costModel?: CostModel;
   minPassRate?: number;
 }
 
@@ -35,6 +38,7 @@ function evaluateCase(
       status: passed ? 'passed' : 'failed',
       latencyMs,
       output,
+      usage: output.usage,
     };
   } catch (error: unknown) {
     return {
@@ -61,6 +65,38 @@ export function evaluateDataset(
   const failed = results.filter((result) => result.status === 'failed').length;
   const errors = results.filter((result) => result.status === 'error').length;
   const minPassRate = options.minPassRate ?? DEFAULT_MIN_PASS_RATE;
+  const usages = results.map((result) => result.usage);
+  const hasUsage =
+    results.length > 0 && usages.every((usage) => usage !== undefined);
+  const inputTokens = hasUsage
+    ? usages.reduce((total, usage) => total + (usage?.inputTokens ?? 0), 0)
+    : 0;
+  const outputTokens = hasUsage
+    ? usages.reduce((total, usage) => total + (usage?.outputTokens ?? 0), 0)
+    : 0;
+  const totalTokens = inputTokens + outputTokens;
+
+  let cost: EvaluationCost = options.cost ?? { status: 'unavailable' };
+  if (options.costModel && hasUsage) {
+    const estimates = results.map((result) =>
+      options.costModel?.estimate(result.output?.modelName ?? '', result.usage),
+    );
+    if (estimates.every((estimate) => estimate?.status === 'configured')) {
+      const amount = estimates.reduce(
+        (total, estimate) => total + (estimate?.amount ?? 0),
+        0,
+      );
+      cost = {
+        status: 'configured',
+        amount,
+        averageAmount: results.length === 0 ? 0 : amount / results.length,
+        currency: 'USD',
+        unit: 'USD_PER_1K_TOKENS',
+      };
+    } else {
+      cost = { status: 'unavailable' };
+    }
+  }
 
   const metrics = {
     executed: results.length,
@@ -74,6 +110,15 @@ export function evaluateDataset(
         ? 0
         : results.reduce((total, result) => total + result.latencyMs, 0) /
           results.length,
+    tokenStatus: hasUsage ? ('available' as const) : ('unavailable' as const),
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    estimatedCost: cost.status === 'configured' ? cost.amount : undefined,
+    averageEstimatedCost:
+      cost.status === 'configured'
+        ? (cost.averageAmount ?? cost.amount)
+        : undefined,
   };
 
   return {
@@ -84,6 +129,6 @@ export function evaluateDataset(
       minPassRate,
       passed: errors === 0 && metrics.passRate >= minPassRate,
     },
-    cost: options.cost ?? { status: 'unavailable' },
+    cost,
   };
 }

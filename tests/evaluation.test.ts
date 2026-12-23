@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { LanguageModel } from '../src/types/language-model.js';
+import { CostModel } from '../src/evaluation/cost-model.js';
 import { evaluateDataset } from '../src/evaluation/runner.js';
 import type { EvaluationDataset } from '../src/evaluation/types.js';
 
@@ -182,6 +183,63 @@ describe('evaluation runner', () => {
       amount: 0,
       currency: 'USD',
     });
+  });
+  it('calculates configured synthetic cost and aggregates usage', () => {
+    const model: LanguageModel = {
+      generate: (input) => ({
+        answer: expectedAnswer,
+        modelName: 'synthetic-model',
+        usage: {
+          inputTokens: input.question.length,
+          outputTokens: 100,
+          totalTokens: input.question.length + 100,
+          source: 'estimated',
+        },
+      }),
+    };
+    const report = evaluateDataset(model, dataset, {
+      now: () => 0,
+      costModel: new CostModel({
+        'synthetic-model': {
+          inputPricePer1KTokens: 2,
+          outputPricePer1KTokens: 4,
+        },
+      }),
+    });
+
+    expect(report.metrics).toMatchObject({
+      tokenStatus: 'available',
+      inputTokens: 'A question'.length + 'Another question'.length,
+      outputTokens: 200,
+      totalTokens: 'A question'.length + 'Another question'.length + 200,
+    });
+    expect(report.cost).toEqual({
+      status: 'configured',
+      amount:
+        (('A question'.length + 'Another question'.length) / 1000) * 2 +
+        (200 / 1000) * 4,
+      averageAmount:
+        ((('A question'.length + 'Another question'.length) / 1000) * 2 +
+          (200 / 1000) * 4) /
+        2,
+      currency: 'USD',
+      unit: 'USD_PER_1K_TOKENS',
+    });
+  });
+
+  it('keeps usage and cost unavailable for compatible outputs without usage', () => {
+    const report = evaluateDataset(controlledModel, dataset, {
+      now: () => 0,
+      costModel: new CostModel({
+        'controlled-model': {
+          inputPricePer1KTokens: 1,
+          outputPricePer1KTokens: 1,
+        },
+      }),
+    });
+
+    expect(report.metrics.tokenStatus).toBe('unavailable');
+    expect(report.cost).toEqual({ status: 'unavailable' });
   });
 });
 
