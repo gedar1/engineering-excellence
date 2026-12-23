@@ -232,6 +232,50 @@ describe('evaluation runner', () => {
     });
   });
 
+  it('marks malformed or inconsistent usage unavailable', () => {
+    const model: LanguageModel = {
+      generate: (input) => ({
+        answer: expectedAnswer,
+        modelName: 'synthetic-model',
+        usage: {
+          inputTokens: input.question.length,
+          outputTokens: Number.NaN,
+          totalTokens: input.question.length,
+          source: 'provider',
+        },
+      }),
+    };
+    const report = evaluateDataset(model, dataset, {
+      costModel: new CostModel({
+        'synthetic-model': {
+          inputPricePer1KTokens: 1,
+          outputPricePer1KTokens: 1,
+        },
+      }),
+    });
+
+    expect(report.metrics.tokenStatus).toBe('unavailable');
+    expect(report.metrics.totalTokens).toBe(0);
+    expect(report.cost).toEqual({ status: 'unavailable' });
+
+    const inconsistent = evaluateDataset(
+      {
+        generate: () => ({
+          answer: expectedAnswer,
+          modelName: 'synthetic-model',
+          usage: {
+            inputTokens: 1,
+            outputTokens: 2,
+            totalTokens: 99,
+            source: 'provider' as const,
+          },
+        }),
+      },
+      dataset,
+    );
+    expect(inconsistent.metrics.tokenStatus).toBe('unavailable');
+  });
+
   it('keeps usage and cost unavailable for compatible outputs without usage', () => {
     const report = evaluateDataset(controlledModel, dataset, {
       now: () => 0,
@@ -294,8 +338,71 @@ describe('evaluation CLI', () => {
     expect(result.status).toBe(0);
     const report = JSON.parse(
       readFileSync(resolve(process.cwd(), 'eval/reports/report.json'), 'utf8'),
-    ) as { qualityGate: { minPassRate: number; passed: boolean } };
+    ) as {
+      metrics: {
+        tokenStatus: string;
+        inputTokens: number;
+        outputTokens: number;
+        totalTokens: number;
+        estimatedCost?: number;
+        averageEstimatedCost?: number;
+      };
+      cost: { status: string };
+      budgetGate: { status: string };
+      qualityGate: { minPassRate: number; passed: boolean };
+    };
+    const markdown = readFileSync(
+      resolve(process.cwd(), 'eval/reports/report.md'),
+      'utf8',
+    );
     expect(report.qualityGate).toEqual({ minPassRate: 1, passed: true });
+    expect(report.metrics).toMatchObject({
+      tokenStatus: 'available',
+      inputTokens: expect.any(Number),
+      outputTokens: expect.any(Number),
+      totalTokens: expect.any(Number),
+    });
+    expect(report.cost).toEqual({ status: 'unavailable' });
+    expect(report.budgetGate).toEqual({ status: 'unavailable' });
+    expect(markdown).toContain('- Input tokens:');
+    expect(markdown).toContain('- Output tokens:');
+    expect(markdown).toContain('- Total tokens:');
+    expect(markdown).toContain('- Token data: available');
+    expect(markdown).toContain('- Estimated cost: unavailable');
+    expect(markdown).toContain('- Cost data: unavailable');
+    expect(markdown).toContain('- Budget gate: unavailable');
+  });
+
+  it('serializes configured cost and budget metrics in JSON and Markdown', () => {
+    const result = runCli('1', process.cwd(), {
+      EVAL_INPUT_PRICE_USD_PER_1K_TOKENS: '1',
+      EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS: '2',
+      EVAL_MAX_ESTIMATED_COST: '10',
+    });
+    expect(result.status).toBe(0);
+    const report = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'eval/reports/report.json'), 'utf8'),
+    ) as {
+      metrics: {
+        estimatedCost: number;
+        averageEstimatedCost: number;
+      };
+      cost: { status: string; amount: number; averageAmount: number };
+      budgetGate: { status: string; limit: number; estimatedCost: number };
+    };
+    const markdown = readFileSync(
+      resolve(process.cwd(), 'eval/reports/report.md'),
+      'utf8',
+    );
+    expect(report.cost.status).toBe('configured');
+    expect(report.cost.amount).toBeGreaterThan(0);
+    expect(report.cost.averageAmount).toBeGreaterThan(0);
+    expect(report.metrics.estimatedCost).toBe(report.cost.amount);
+    expect(report.metrics.averageEstimatedCost).toBe(report.cost.averageAmount);
+    expect(report.budgetGate).toMatchObject({ status: 'passed', limit: 10 });
+    expect(report.budgetGate.estimatedCost).toBe(report.cost.amount);
+    expect(markdown).toContain('- Cost data: configured');
+    expect(markdown).toContain('- Budget gate: passed (limit 10 USD)');
   });
 
   it('exits unsuccessfully and writes a failing quality gate report', () => {

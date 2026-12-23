@@ -8,6 +8,17 @@ type ModelPricing = {
   outputPricePer1KTokens: number;
 };
 
+export function isValidTokenUsage(
+  usage: TokenUsage | undefined,
+): usage is TokenUsage {
+  if (!usage) return false;
+  const values = [usage.inputTokens, usage.outputTokens, usage.totalTokens];
+  return (
+    values.every((value) => Number.isInteger(value) && value >= 0) &&
+    usage.totalTokens === usage.inputTokens + usage.outputTokens
+  );
+}
+
 export class CostModel {
   private readonly pricing: ReadonlyMap<string, ModelPricing>;
 
@@ -27,7 +38,7 @@ export class CostModel {
 
   estimate(modelName: string, usage?: TokenUsage): EvaluationCost {
     const prices = this.pricing.get(modelName);
-    if (!prices || !usage) {
+    if (!prices || !isValidTokenUsage(usage)) {
       return { status: 'unavailable' };
     }
 

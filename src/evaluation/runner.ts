@@ -1,5 +1,5 @@
 import type { LanguageModel } from '../types/language-model.js';
-import { CostModel } from './cost-model.js';
+import { CostModel, isValidTokenUsage } from './cost-model.js';
 import type {
   EvaluationCase,
   EvaluationCaseResult,
@@ -69,14 +69,16 @@ export function evaluateDataset(
   const minPassRate = options.minPassRate ?? DEFAULT_MIN_PASS_RATE;
   const usages = results.map((result) => result.usage);
   const hasUsage =
-    results.length > 0 && usages.every((usage) => usage !== undefined);
+    results.length > 0 && usages.every((usage) => isValidTokenUsage(usage));
   const inputTokens = hasUsage
     ? usages.reduce((total, usage) => total + (usage?.inputTokens ?? 0), 0)
     : 0;
   const outputTokens = hasUsage
     ? usages.reduce((total, usage) => total + (usage?.outputTokens ?? 0), 0)
     : 0;
-  const totalTokens = inputTokens + outputTokens;
+  const totalTokens = hasUsage
+    ? usages.reduce((total, usage) => total + (usage?.totalTokens ?? 0), 0)
+    : 0;
 
   let cost: EvaluationCost = options.cost ?? { status: 'unavailable' };
   if (options.costModel && hasUsage) {
