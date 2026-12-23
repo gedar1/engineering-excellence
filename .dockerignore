@@ -1,10 +1,21 @@
 node_modules
 dist
 coverage
+reports
+eval/reports
+.cache
 .git
 .agents
 .env
 .env.*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.pem
+*.key
+.secrets
+secrets
 *.log
 logs
 

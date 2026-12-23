@@ -101,6 +101,15 @@ El modelo de amenazas básico considera entradas HTTP no confiables, configuraci
 
 Si se sospecha una exposición, detén el despliegue, revoca o rota el secreto afectado, conserva la evidencia mínima necesaria, corrige el origen y documenta el incidente. Una excepción a un control debe tener motivo, alcance, responsable, fecha de expiración y una mitigación temporal. Estos controles previenen entradas y filtraciones conocidas; una auditoría o un escáner solo detecta señales y no reemplaza la validación ni la revisión.
 
+La higiene del repositorio se puede comprobar localmente sin imprimir valores sensibles:
+
+```bash
+pnpm security:check
+pnpm security:audit
+```
+
+`security:check` revisa rutas rastreadas, reglas de ignore y patrones de credenciales comunes. No es un detector universal y puede producir falsos positivos o no reconocer secretos con formatos desconocidos. `security:audit` depende del registro de pnpm y de la disponibilidad de red; si el registro no responde, el resultado queda limitado por el entorno y debe repetirse con conectividad. CI ejecuta ambos controles con permisos de solo lectura, además de las comprobaciones de calidad existentes.
+
 ## Calidad
 
 ```bash

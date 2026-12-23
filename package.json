@@ -13,11 +13,18 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
+    "security:audit": "pnpm audit --audit-level high",
+    "security:check": "node scripts/security-check.mjs",
     "start": "node dist/src/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "packageManager": "pnpm@9.15.5",
+  "pnpm": {
+    "overrides": {
+      "tinypool": "^2.1.2"
+    }
+  },
   "dependencies": {
     "fastify": "^5.2.1"
   },
