@@ -142,9 +142,7 @@ type CaseResult = {
     "failed": 0,
     "passRate": 1
   },
-  "cases": [
-    { "caseId": "fastify-definition", "passed": true, "latencyMs": 2 }
-  ]
+  "cases": [{ "caseId": "fastify-definition", "passed": true, "latencyMs": 2 }]
 }
 ```
 
