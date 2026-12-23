@@ -87,9 +87,9 @@ curl http://localhost:3000/questions
 
 ## Persistencia y límites de esta iteración
 
-La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta, su respuesta y el nombre interno del modelo en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial.
+La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta y su respuesta en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial.
 
-Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. La respuesta la genera el adaptador local simulado. No hay autenticación, frontend, paginación ni operaciones de actualización o eliminación.
+Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. La respuesta continúa siendo simulada. No hay proveedor de IA, autenticación, frontend, paginación ni operaciones de actualización o eliminación.
 
 ## Calidad
 

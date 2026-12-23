@@ -73,6 +73,16 @@ describe('API', () => {
       question: 'controlled question',
       answer: 'controlled answer',
     });
+
+    const history = await app.inject({ method: 'GET', url: '/questions' });
+    expect(history.statusCode).toBe(200);
+    expect(history.json()).toEqual([
+      {
+        id: 1,
+        question: 'controlled question',
+        answer: 'controlled answer',
+      },
+    ]);
   });
 
   it('rejects malformed JSON with a client error', async () => {
@@ -83,7 +93,10 @@ describe('API', () => {
       payload: '{"question":',
     });
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+    expect(response.json()).toEqual({
+      error: 'INVALID_REQUEST',
+      message: 'The request could not be processed',
+    });
   });
 
   it('rejects unsupported content types with a client error', async () => {
@@ -94,7 +107,10 @@ describe('API', () => {
       payload: '{"question":"valid"}',
     });
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+    expect(response.json()).toEqual({
+      error: 'INVALID_REQUEST',
+      message: 'The request could not be processed',
+    });
   });
 
   it.each<[unknown, string]>([
@@ -109,6 +125,9 @@ describe('API', () => {
       payload: payload as Record<string, unknown>,
     });
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+    expect(response.json()).toEqual({
+      error: 'INVALID_REQUEST',
+      message: 'The request could not be processed',
+    });
   });
 });
