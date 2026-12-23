@@ -204,3 +204,53 @@ Un control preventivo bloquea una condición antes de que cause daño. El esquem
 ### Pregunta de repaso
 
 ¿Por qué un valor en `.env.example` puede ser seguro mientras una clave API en el mismo archivo no lo es?
+
+## Tema: gobernanza de sistemas de IA
+
+### Pregunta
+
+**¿Gobernanza significa configurar permisos para la IA?**
+
+### Respuesta corta
+
+La gobernanza incluye configurar permisos, pero es más amplia. Define las reglas para usar la IA de forma segura, responsable y controlable. Abarca los permisos y también los datos permitidos, la seguridad, la calidad, los costos, las responsabilidades, el monitoreo, las excepciones y el ciclo de vida del sistema.
+
+Los **permisos** indican qué puede hacer una identidad o componente, sobre qué recurso y bajo qué condiciones. La **gobernanza** establece el conjunto de reglas, procesos y controles que determinan qué uso es aceptable, quién responde por él, cómo se verifica y qué ocurre cuando algo cambia o falla. Por tanto, los permisos son una parte de la gobernanza, no su definición completa.
+
+### Explicación
+
+Una política de gobernanza puede responder preguntas como estas:
+
+- **Uso:** ¿para qué tareas se permite usar la IA y cuáles quedan fuera de alcance?
+- **Datos:** ¿qué información puede recibir, conservar o devolver? ¿Se permiten datos personales, confidenciales o secretos?
+- **Seguridad:** ¿cómo se protegen los secretos, las entradas, las salidas y las integraciones?
+- **Calidad:** ¿qué pruebas, criterios de evaluación y revisión humana son necesarios?
+- **Costos:** ¿qué límites de uso, presupuesto o aprobación existen?
+- **Responsabilidades:** ¿quién es dueño del sistema, revisa sus resultados y responde por incidentes?
+- **Monitoreo:** ¿qué métricas, registros y alertas se revisan?
+- **Excepciones:** ¿quién puede aprobar una desviación y cómo queda documentada?
+- **Ciclo de vida:** ¿cómo se versiona, modifica, evalúa, retira o reemplaza el sistema?
+
+Los permisos se vuelven relevantes cuando la IA puede acceder a herramientas o sistemas externos. En ese caso, la gobernanza debe definir qué herramientas están autorizadas, qué acciones requieren aprobación, qué datos pueden cruzar cada límite y cómo se auditan las acciones. Una aplicación puede tener permisos técnicamente correctos y aun así carecer de gobernanza si nadie ha definido sus límites de uso, responsables, controles de calidad o proceso de retiro.
+
+### Ejemplo aplicado al proyecto
+
+Actualmente el proyecto ya tiene controles de configuración, manejo de secretos, CI, evaluación y dependencias. Esos controles forman parte de la gobernanza técnica: validan el entorno, protegen credenciales, comprueban cambios, miden el comportamiento y ayudan a controlar la cadena de dependencias.
+
+Todavía no existe autorización de herramientas ni de acciones porque `FakeLanguageModel` no accede a sistemas externos. En consecuencia, no hay permisos de calendario, correo, base de datos o ejecución de comandos que configurar para este modelo. Si más adelante se añade una herramienta, la gobernanza tendría que definir su alcance, los datos permitidos, las acciones de solo lectura o escritura, las aprobaciones requeridas, el registro de actividad y el procedimiento ante errores o excepciones.
+
+Un ejemplo de política para un asistente interno sería:
+
+> El asistente puede consultar la base de conocimiento interna y responder preguntas de trabajo, pero no puede acceder a secretos ni enviar mensajes, modificar registros o ejecutar comandos. Solo puede recibir datos corporativos clasificados como internos. Las respuestas sobre temas sensibles requieren revisión humana. Toda versión debe pasar CI y evaluación antes de publicarse, el uso debe registrarse sin almacenar secretos y cualquier excepción necesita aprobación del responsable del sistema.
+
+### Ideas clave
+
+- Gobernanza es el marco de reglas, responsabilidades y controles para dirigir el uso de la IA.
+- Los permisos describen acciones autorizadas sobre recursos concretos.
+- Los permisos son una parte de la gobernanza, junto con datos, seguridad, calidad, costos, monitoreo y ciclo de vida.
+- Un sistema sin acceso externo puede necesitar gobernanza aunque todavía no requiera autorización de herramientas.
+- Las excepciones deben aprobarse y quedar documentadas.
+
+### Pregunta de repaso
+
+Si mañana el asistente pudiera consultar una base de datos y enviar correos, ¿qué reglas de gobernanza definirías antes de conceder esos permisos?
