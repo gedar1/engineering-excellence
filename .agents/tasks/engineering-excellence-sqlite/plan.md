@@ -1,33 +1,39 @@
-# Plan de implementación SQLite
+# Implementation Plan
 
-## Secuencia propuesta
+- [ ] 1. Introducir la configuración de persistencia y el acceso SQLite con el módulo integrado `node:sqlite` de Node.js 22.
+      Usar `DatabaseSync` para evitar una dependencia nativa adicional y mantener la imagen `node:22-slim` sencilla; resolver `DATABASE_PATH` con un valor local como `data/questions.sqlite`, crear el directorio padre cuando sea necesario y ejecutar una inicialización idempotente de la tabla `questions` (id, question, answer, created_at). Encapsular la conexión y el SQL en infraestructura y repositorio, sin abrir la base al importar rutas.
+      Files: `src/config.ts` (crear), `src/infrastructure/sqlite.ts` (crear), `src/repositories/questions-repository.ts` (crear), `package.json`, `pnpm-lock.yaml`.
+      Verify: `pnpm typecheck` y `pnpm build` — el acceso `node:sqlite` compila con Node.js 22 y se genera `dist` sin errores.
 
-1. Confirmar el contrato funcional de persistencia: campos, identificador, timestamps, recuperación y comportamiento ante reinicios.
-2. Elegir el driver SQLite compatible con Node.js 22, TypeScript, pnpm y el modelo de despliegue Docker del repositorio.
-3. Diseñar el esquema mínimo para preguntas y respuestas, incluyendo claves, restricciones e índices justificados.
-4. Definir la ubicación configurable del archivo de base de datos y el comportamiento cuando el directorio no existe.
-5. Añadir inicialización idempotente y migraciones versionadas, sin ejecutar trabajo de base de datos al importar módulos de rutas.
-6. Integrar el repositorio de persistencia con la ruta existente, preservando validaciones y respuestas HTTP acordadas.
-7. Añadir pruebas unitarias y de integración con una base temporal aislada, incluyendo reinicio y errores de persistencia.
-8. Actualizar documentación, variables de entorno y Docker solo después de validar la implementación.
+- [ ] 2. Separar el servicio de preguntas e integrar POST y GET sin cambiar la validación existente.
+      Crear contratos explícitos para la pregunta persistida y el resultado de respuesta simulada, mover la generación de la respuesta y la coordinación de persistencia a un servicio, e inyectar dependencias desde `buildApp` para que cada app de prueba pueda usar una base aislada. Mantener `POST /questions` con su cuerpo estricto y respuesta `{ question, answer }`, hacer que `GET /questions` devuelva el historial persistido en un orden determinista, y conservar `GET /health` y el manejador de errores claros.
+      Files: `src/types/questions.ts` (crear), `src/services/questions-service.ts` (crear), `src/routes/questions.ts`, `src/app.ts`, `src/server.ts`.
+      Verify: `pnpm test` — pasan las regresiones de salud, POST y entradas inválidas, además de las pruebas de historial y persistencia tras recrear la app.
 
-## Decisiones que deben aprobarse antes de codificar
+- [ ] 3. Ampliar la cobertura unitaria y de integración con aislamiento de bases de datos.
+      Añadir pruebas del repositorio/servicio para inicialización desde una base vacía, inserción, consulta y reapertura; ampliar las pruebas HTTP para GET, persistencia de POST, validaciones actuales y separación entre archivos temporales por prueba. Cerrar siempre conexiones y eliminar temporales desde los hooks de prueba, sin usar la base local por defecto.
+      Files: `tests/app.test.ts`, `tests/questions-repository.test.ts` (crear), `tests/questions-service.test.ts` (crear, si la separación requiere pruebas unitarias directas), `vitest.config.ts` solo si hace falta configurar el entorno.
+      Verify: `pnpm test` — todas las pruebas Vitest pasan sin compartir registros entre casos.
 
-- Driver: módulo nativo de Node.js, `better-sqlite3` u otra alternativa compatible.
-- Persistencia de la respuesta simulada, de una respuesta real futura o de ambas.
-- Endpoint de lectura, si el producto lo requiere.
-- Nombre de la base de datos y variable de entorno para su ruta.
-- Estrategia de migraciones y respaldo en entornos locales y de producción.
-- Política de concurrencia, transacciones y manejo de corrupción o disco lleno.
+- [ ] 4. Configurar operación local y Docker, y documentar la decisión y el contrato.
+      Excluir `data/*.sqlite`, archivos SQLite auxiliares y cualquier dato temporal en `.gitignore`; montar un volumen persistente en Compose y configurar `DATABASE_PATH` dentro del contenedor con una ruta escribible por el usuario `node`. Actualizar README con `DATABASE_PATH`, esquema/alcance de SQLite integrado en Node 22, los contratos de POST/GET, comandos de pruebas y smoke tests Docker; actualizar el contrato técnico del MVP solo si existe un documento específico que deba reflejar esta decisión.
+      Files: `.gitignore`, `docker-compose.yml`, `Dockerfile` solo si el runtime necesita un ajuste, `README.md`, documentación técnica/MVP existente solo si se localiza durante la implementación.
+      Verify: `pnpm install --frozen-lockfile`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; después `docker compose up -d --build`, comprobar `curl http://localhost:3000/health`, `curl -X POST .../questions` y `curl http://localhost:3000/questions`, y finalizar con `docker compose down`. Confirmar con `git status --short` que no aparecen bases SQLite ni datos temporales.
 
-## Riesgos y controles
+## Decisiones y límites
 
-- **Dependencia nativa:** validar instalación en Node.js 22 y en la imagen Docker antes de integrar.
-- **Datos locales en el repositorio:** excluir el archivo SQLite y sus temporales mediante `.gitignore`.
-- **Esquema irreversible:** usar migraciones versionadas y respaldos antes de cambios destructivos.
-- **Pruebas acopladas al entorno:** usar archivos temporales y limpiar conexiones al terminar cada prueba.
-- **Cambio de contrato HTTP:** fijar pruebas de regresión antes de reemplazar la respuesta simulada.
+- Se elige `node:sqlite`/`DatabaseSync`, disponible en Node.js 22, porque elimina compilación de una dependencia nativa en Docker y es suficiente para una tabla y el volumen actual. No se añade proveedor externo de IA, autenticación, frontend ni un sistema de migraciones complejo; la creación idempotente de la tabla es lo único necesario en esta iteración.
+- La base por defecto es `data/questions.sqlite`; `DATABASE_PATH` permite usar otra ruta. Las pruebas pasan rutas temporales mediante inyección, no modifican la base local.
+- El registro persistido contiene la pregunta, la respuesta simulada y una marca temporal; el endpoint de historial expone los registros según el contrato que implementen los tipos y pruebas, sin inventar paginación o filtros no solicitados.
 
-## Criterio de salida de la preparación
+## Digest
 
-No se implementa hasta resolver las decisiones anteriores y contar con criterios de aceptación aprobados.
+- `src/app.ts`, `src/routes/questions.ts`: `buildApp()` y el plugin `questionsRoutes`, actualmente responsables de registrar health, validar POST y generar la respuesta; se modifican para construir/integrar las dependencias y registrar POST/GET. Regresión cubierta por `tests/app.test.ts`; verificar con `pnpm test`, `pnpm typecheck`, `pnpm build`.
+- `src/server.ts`: arranque actual que llama `buildApp()` y lee `PORT`/`HOST`; conservarlo como único punto de arranque y permitir que la configuración de base llegue desde el entorno. Verificar con `pnpm build` y smoke test Docker.
+- `src/config.ts`, `src/infrastructure/sqlite.ts`, `src/repositories/questions-repository.ts`: nuevos límites de configuración, conexión/tabla y operaciones persistentes. Cubrir con `tests/questions-repository.test.ts` y `tests/app.test.ts`; verificar con `pnpm test` y `pnpm typecheck`.
+- `src/types/questions.ts`, `src/services/questions-service.ts`: nuevos contratos y coordinación de respuesta simulada + repositorio. Cubrir con pruebas unitarias del servicio si se crea el archivo y con integración HTTP; verificar con `pnpm test`.
+- `tests/app.test.ts`, `tests/questions-repository.test.ts`, `tests/questions-service.test.ts`: pruebas de regresión, persistencia, historial, invalidación y aislamiento. Verificar con `pnpm test`.
+- `package.json`, `pnpm-lock.yaml`: reflejar únicamente el script/dependencia estrictamente necesaria, preferentemente ninguna dependencia SQLite si `node:sqlite` está disponible en el Node 22 del proyecto. Verificar `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`.
+- `.gitignore`, `docker-compose.yml`, `Dockerfile`, `README.md`: excluir datos, persistir el volumen/configurar runtime solo donde sea necesario y documentar operación. Verificar `pnpm format:check`, `pnpm lint`, los comandos completos de calidad y el smoke test Docker.
+
+Limitaciones conocidas: `node:sqlite` depende de la versión efectiva de Node.js 22; se debe comprobar que el Node 22 usado localmente y por la imagen expone ese módulo. La solución no cubre concurrencia avanzada, backups, recuperación de corrupción, paginación ni migraciones más allá de crear la tabla inicial.
