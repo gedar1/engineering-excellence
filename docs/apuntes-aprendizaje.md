@@ -192,3 +192,15 @@ Si el proveedor real devuelve `{ outputText, provider, usage }` en lugar de `{ a
 - **Costos:** precios por proveedor, cálculo reproducible, moneda, redondeo y costos que no deben inventarse cuando faltan datos.
 - **Comparación entre proveedores:** mantener constantes dataset, criterios, parámetros y entorno para que la comparación sea válida.
 - **LLM-as-a-judge:** usos posibles para evaluar respuestas abiertas, calibración de jueces, sesgos, variabilidad, costo y riesgos de delegar la evaluación a otro modelo.
+
+## Tema: secretos y validación de seguridad
+
+Un secreto es cualquier valor cuya exposición permite acceder a un sistema o recurso, como una clave API, una contraseña o un token. Los secretos no deben entrar al repositorio, a los reportes ni a los logs. `.env.example` puede documentar nombres y valores seguros, pero nunca credenciales reales. La aplicación valida `HOST`, `PORT` y `DATABASE_PATH` al iniciar y muestra solo el nombre de la variable inválida.
+
+Un trust boundary es el punto donde datos externos entran al sistema. `POST /questions` cruza ese límite, por lo que el esquema valida el tipo de cuerpo, `Content-Type`, propiedades permitidas y la longitud de `question`. Validar antes de ejecutar el servicio evita persistir o procesar entradas que no cumplen el contrato.
+
+Un control preventivo bloquea una condición antes de que cause daño. El esquema HTTP y la validación de configuración son controles preventivos. Un escáner de secretos, una auditoría de dependencias o una revisión de Git detectan señales después de que aparecen en el código o en el entorno. Detectar ayuda a responder, pero no sustituye prevenir: una credencial detectada ya pudo haber sido copiada y debe rotarse.
+
+### Pregunta de repaso
+
+¿Por qué un valor en `.env.example` puede ser seguro mientras una clave API en el mismo archivo no lo es?

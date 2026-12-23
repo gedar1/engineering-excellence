@@ -30,11 +30,13 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-La aplicación usa `data/questions.sqlite` por defecto. Se puede cambiar con la variable `DATABASE_PATH`, por ejemplo:
+La aplicación usa `data/questions.sqlite` por defecto. Se puede cambiar con `DATABASE_PATH`, por ejemplo:
 
 ```bash
 DATABASE_PATH=data/local.sqlite pnpm dev
 ```
+
+La configuración permitida está limitada a `DATABASE_PATH`, `HOST` y `PORT`. `.env.example` documenta valores no sensibles; el servidor no carga credenciales ni proveedores externos. `PORT` debe ser un entero entre 1 y 65535. Una configuración inválida detiene el arranque e identifica solo el nombre de la variable, nunca su valor.
 
 Para ejecutar la versión compilada: `pnpm build` y luego `pnpm start`. El servidor escucha en `http://localhost:3000`; también se pueden configurar `PORT` y `HOST`.
 
@@ -90,6 +92,14 @@ curl http://localhost:3000/questions
 La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta y su respuesta en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial.
 
 Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. La respuesta continúa siendo simulada. No hay proveedor de IA, autenticación, frontend, paginación ni operaciones de actualización o eliminación.
+
+## Seguridad y gobierno
+
+El modelo de amenazas básico considera entradas HTTP no confiables, configuración alterada accidentalmente y exposición de datos en logs o en el repositorio. Los controles actuales validan la configuración al iniciar, restringen `POST /questions` a JSON con un objeto estricto y una pregunta de 1 a 1000 caracteres, y responden errores de cliente con `INVALID_REQUEST` sin detalles internos. Fastify no habilita logs por defecto y los errores internos no imprimen prompts, respuestas, rutas de base de datos ni valores de entorno.
+
+`.env`, bases SQLite locales, reportes de evaluación, `dist/` y artefactos de cobertura están excluidos de Git. Usa `.env.example` como referencia y guarda cualquier secreto futuro en el entorno de ejecución o en un gestor de secretos, nunca en el código, los reportes o los logs. Antes de subir cambios, revisa `git diff` y `git status`.
+
+Si se sospecha una exposición, detén el despliegue, revoca o rota el secreto afectado, conserva la evidencia mínima necesaria, corrige el origen y documenta el incidente. Una excepción a un control debe tener motivo, alcance, responsable, fecha de expiración y una mitigación temporal. Estos controles previenen entradas y filtraciones conocidas; una auditoría o un escáner solo detecta señales y no reemplaza la validación ni la revisión.
 
 ## Calidad
 

@@ -113,11 +113,23 @@ describe('API', () => {
     });
   });
 
+  it('accepts the maximum question length', async () => {
+    const question = 'a'.repeat(1000);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      payload: { question },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().question).toBe(question);
+  });
+
   it.each<[unknown, string]>([
     [{}, 'missing question'],
     [{ question: '' }, 'empty question'],
     [{ question: 42 }, 'wrong question type'],
     [{ question: 'valid', extra: true }, 'unknown property'],
+    [{ question: 'a'.repeat(1001) }, 'question over maximum length'],
   ])('rejects %s (%s)', async (payload) => {
     const response = await app.inject({
       method: 'POST',

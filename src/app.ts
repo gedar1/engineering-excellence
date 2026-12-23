@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { FastifyError } from 'fastify';
-import { DATABASE_PATH } from './config.js';
+import { config as defaultConfig, type AppConfig } from './config.js';
 import { Database } from './infrastructure/database.js';
 import { FakeLanguageModel } from './infrastructure/fake-language-model.js';
 import { QuestionsRepository } from './repositories/questions-repository.js';
@@ -9,6 +9,7 @@ import { QuestionsService } from './services/questions-service.js';
 import type { LanguageModel } from './types/language-model.js';
 
 interface BuildAppOptions {
+  config?: AppConfig;
   databasePath?: string;
   languageModel?: LanguageModel;
 }
@@ -18,7 +19,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     logger: false,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
-  const database = new Database(options.databasePath ?? DATABASE_PATH);
+  const appConfig = options.config ?? defaultConfig;
+  const database = new Database(options.databasePath ?? appConfig.databasePath);
   const service = new QuestionsService(
     new QuestionsRepository(database.db),
     options.languageModel ?? new FakeLanguageModel(),
@@ -40,7 +42,6 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
         message: 'The request could not be processed',
       });
     }
-    app.log.error(error);
     return reply.status(500).send({
       error: 'INTERNAL_ERROR',
       message: 'An unexpected error occurred',
