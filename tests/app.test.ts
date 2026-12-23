@@ -1,20 +1,33 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+
 describe('API', () => {
   let app: FastifyInstance;
-  beforeEach(() => {
-    app = buildApp();
+  let databaseDirectory: string;
+
+  beforeEach(async () => {
+    databaseDirectory = await mkdtemp(join(tmpdir(), 'questions-'));
+    app = buildApp({
+      databasePath: join(databaseDirectory, 'questions.sqlite'),
+    });
   });
+
   afterEach(async () => {
     await app.close();
+    await rm(databaseDirectory, { recursive: true, force: true });
   });
+
   it('returns a healthy status', async () => {
     const response = await app.inject({ method: 'GET', url: '/health' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
   });
-  it('returns a simulated answer for a valid question', async () => {
+
+  it('returns a simulated answer and persists the question', async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/questions',
@@ -25,7 +38,18 @@ describe('API', () => {
       question: 'What is Fastify?',
       answer: 'This is a simulated answer for the first iteration.',
     });
+
+    const history = await app.inject({ method: 'GET', url: '/questions' });
+    expect(history.statusCode).toBe(200);
+    expect(history.json()).toEqual([
+      {
+        id: 1,
+        question: 'What is Fastify?',
+        answer: 'This is a simulated answer for the first iteration.',
+      },
+    ]);
   });
+
   it('rejects malformed JSON with a client error', async () => {
     const response = await app.inject({
       method: 'POST',

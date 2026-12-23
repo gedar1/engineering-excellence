@@ -1,13 +1,26 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { FastifyError } from 'fastify';
+import { DATABASE_PATH } from './config.js';
+import { Database } from './infrastructure/database.js';
+import { QuestionsRepository } from './repositories/questions-repository.js';
 import { questionsRoutes } from './routes/questions.js';
-export function buildApp(): FastifyInstance {
+import { QuestionsService } from './services/questions-service.js';
+
+interface BuildAppOptions {
+  databasePath?: string;
+}
+
+export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: false,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
+  const database = new Database(options.databasePath ?? DATABASE_PATH);
+  const service = new QuestionsService(new QuestionsRepository(database.db));
+
   app.get('/health', async () => ({ status: 'ok' }));
-  app.register(questionsRoutes);
+  app.register(questionsRoutes, { service });
+  app.addHook('onClose', () => database.close());
   app.setErrorHandler((error, _request, reply) => {
     const fastifyError = error as FastifyError;
     if (

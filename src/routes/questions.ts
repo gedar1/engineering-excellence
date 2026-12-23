@@ -1,8 +1,17 @@
 import type { FastifyPluginAsync } from 'fastify';
+import type { QuestionsService } from '../services/questions-service.js';
+
 interface QuestionBody {
   question: string;
 }
-export const questionsRoutes: FastifyPluginAsync = async (app) => {
+
+interface QuestionsRouteOptions {
+  service: QuestionsService;
+}
+
+export const questionsRoutes: FastifyPluginAsync<
+  QuestionsRouteOptions
+> = async (app, options) => {
   app.post<{ Body: QuestionBody }>(
     '/questions',
     {
@@ -17,9 +26,8 @@ export const questionsRoutes: FastifyPluginAsync = async (app) => {
         },
       },
     },
-    async (request) => ({
-      question: request.body.question,
-      answer: 'This is a simulated answer for the first iteration.',
-    }),
+    async (request) => options.service.ask(request.body.question),
   );
+
+  app.get('/questions', async () => options.service.list());
 };
