@@ -15,11 +15,12 @@ function readMinPassRate(): number {
     return DEFAULT_MIN_PASS_RATE;
   }
 
+  if (configured.trim() === '') {
+    throw new Error('EVAL_MIN_PASS_RATE must be a number between 0 and 1');
+  }
   const minPassRate = Number(configured);
-  if (!Number.isFinite(minPassRate) || minPassRate < 0) {
-    throw new Error(
-      'EVAL_MIN_PASS_RATE must be a finite number greater than or equal to 0',
-    );
+  if (!Number.isFinite(minPassRate) || minPassRate < 0 || minPassRate > 1) {
+    throw new Error('EVAL_MIN_PASS_RATE must be a number between 0 and 1');
   }
 
   return minPassRate;

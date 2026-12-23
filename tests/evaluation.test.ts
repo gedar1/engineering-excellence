@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { LanguageModel } from '../src/types/language-model.js';
 import { evaluateDataset } from '../src/evaluation/runner.js';
@@ -49,6 +53,26 @@ const dataset: EvaluationDataset = {
 const controlledModel: LanguageModel = {
   generate: () => ({ answer: expectedAnswer, modelName: 'controlled-model' }),
 };
+const cliPath = resolve(process.cwd(), 'src/evaluation/cli.ts');
+const tsxCliPath = resolve(process.cwd(), 'node_modules/tsx/dist/cli.mjs');
+function runCli(
+  minPassRate?: string,
+  cwd = process.cwd(),
+): { status: number; stdout: string } {
+  try {
+    return {
+      status: 0,
+      stdout: execFileSync(process.execPath, [tsxCliPath, cliPath], {
+        cwd,
+        env: { ...process.env, EVAL_MIN_PASS_RATE: minPassRate },
+        encoding: 'utf8',
+      }),
+    };
+  } catch (error) {
+    const result = error as { status?: number; stdout?: string };
+    return { status: result.status ?? -1, stdout: result.stdout ?? '' };
+  }
+}
 
 describe('evaluation runner', () => {
   it('evaluates exact criteria and excludes out-of-scope cases', () => {
@@ -158,5 +182,47 @@ describe('evaluation runner', () => {
       amount: 0,
       currency: 'USD',
     });
+  });
+});
+
+describe('evaluation CLI', () => {
+  it('exits successfully and writes a passing quality gate report', () => {
+    const result = runCli('1');
+    expect(result.status).toBe(0);
+    const report = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'eval/reports/report.json'), 'utf8'),
+    ) as { qualityGate: { minPassRate: number; passed: boolean } };
+    expect(report.qualityGate).toEqual({ minPassRate: 1, passed: true });
+  });
+
+  it('exits unsuccessfully and writes a failing quality gate report', () => {
+    const temporaryDirectory = mkdtempSync(join(tmpdir(), 'evaluation-cli-'));
+    mkdirSync(join(temporaryDirectory, 'eval'));
+    const dataset = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'eval/dataset.json'), 'utf8'),
+    ) as EvaluationDataset;
+    const [firstCase] = dataset.cases;
+    if (!firstCase) {
+      throw new Error('Expected evaluation dataset case');
+    }
+    firstCase.criterion.expectedAnswer = 'Different answer';
+    writeFileSync(
+      join(temporaryDirectory, 'eval/dataset.json'),
+      JSON.stringify(dataset),
+    );
+    const result = runCli('0.9', temporaryDirectory);
+    expect(result.status).toBe(1);
+    const report = JSON.parse(
+      readFileSync(
+        join(temporaryDirectory, 'eval/reports/report.json'),
+        'utf8',
+      ),
+    ) as { qualityGate: { minPassRate: number; passed: boolean } };
+    expect(report.qualityGate).toEqual({ minPassRate: 0.9, passed: false });
+  });
+
+  it('rejects a blank or out-of-range threshold', () => {
+    expect(runCli('').status).toBe(1);
+    expect(runCli('1.1').status).toBe(1);
   });
 });
