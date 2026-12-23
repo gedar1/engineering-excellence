@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { PersistedQuestion, Question } from '../types/question.js';
+import type {
+  GeneratedQuestion,
+  PersistedQuestion,
+} from '../types/question.js';
 
 interface QuestionRow {
   id: number;
@@ -10,12 +13,20 @@ interface QuestionRow {
 export class QuestionsRepository {
   constructor(private readonly database: DatabaseSync) {}
 
-  insert(question: Question): PersistedQuestion {
+  insert(question: GeneratedQuestion): PersistedQuestion {
     const statement = this.database.prepare(
-      'INSERT INTO questions (question, answer) VALUES (?, ?)',
+      'INSERT INTO questions (question, answer, model_name) VALUES (?, ?, ?)',
     );
-    const result = statement.run(question.question, question.answer);
-    return { id: Number(result.lastInsertRowid), ...question };
+    const result = statement.run(
+      question.question,
+      question.answer,
+      question.modelName,
+    );
+    return {
+      id: Number(result.lastInsertRowid),
+      question: question.question,
+      answer: question.answer,
+    };
   }
 
   list(): PersistedQuestion[] {

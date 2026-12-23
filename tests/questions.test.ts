@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Database } from '../src/infrastructure/database.js';
 import { QuestionsRepository } from '../src/repositories/questions-repository.js';
 import { QuestionsService } from '../src/services/questions-service.js';
+import type { LanguageModel } from '../src/types/language-model.js';
 
 describe('questions persistence', () => {
   let directory: string;
@@ -22,8 +23,16 @@ describe('questions persistence', () => {
 
   it('inserts and lists questions in insertion order', () => {
     const repository = new QuestionsRepository(database.db);
-    repository.insert({ question: 'first', answer: 'answer 1' });
-    repository.insert({ question: 'second', answer: 'answer 2' });
+    repository.insert({
+      question: 'first',
+      answer: 'answer 1',
+      modelName: 'test',
+    });
+    repository.insert({
+      question: 'second',
+      answer: 'answer 2',
+      modelName: 'test',
+    });
 
     expect(repository.list()).toEqual([
       { id: 1, question: 'first', answer: 'answer 1' },
@@ -34,7 +43,11 @@ describe('questions persistence', () => {
   it('keeps persisted questions after reopening the database', () => {
     const path = join(directory, 'questions.sqlite');
     const repository = new QuestionsRepository(database.db);
-    repository.insert({ question: 'reopen me', answer: 'saved' });
+    repository.insert({
+      question: 'reopen me',
+      answer: 'saved',
+      modelName: 'test',
+    });
     database.close();
 
     database = new Database(path);
@@ -43,12 +56,58 @@ describe('questions persistence', () => {
     ]);
   });
 
-  it('returns the simulated answer while persisting through the repository', () => {
-    const service = new QuestionsService(new QuestionsRepository(database.db));
+  it('injects the model and persists its generated answer and name', () => {
+    const model: LanguageModel = {
+      generate: (input) => ({
+        answer: `generated for ${input.question}`,
+        modelName: 'controlled-model',
+      }),
+    };
+    const service = new QuestionsService(
+      new QuestionsRepository(database.db),
+      model,
+    );
+
     expect(service.ask('What is Fastify?')).toEqual({
       question: 'What is Fastify?',
-      answer: 'This is a simulated answer for the first iteration.',
+      answer: 'generated for What is Fastify?',
     });
-    expect(service.list()).toHaveLength(1);
+    expect(service.list()).toEqual([
+      {
+        id: 1,
+        question: 'What is Fastify?',
+        answer: 'generated for What is Fastify?',
+      },
+    ]);
+    expect(
+      database.db.prepare('SELECT model_name FROM questions').all(),
+    ).toEqual([{ model_name: 'controlled-model' }]);
+  });
+
+  it('adds model_name when reopening an old schema', () => {
+    const path = join(directory, 'questions.sqlite');
+    database.db.exec(
+      'DROP TABLE questions; CREATE TABLE questions (id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, answer TEXT NOT NULL);',
+    );
+    database.db
+      .prepare('INSERT INTO questions (question, answer) VALUES (?, ?)')
+      .run('legacy', 'saved');
+    database.close();
+
+    database = new Database(path);
+    const repository = new QuestionsRepository(database.db);
+    repository.insert({
+      question: 'legacy',
+      answer: 'saved',
+      modelName: 'new-model',
+    });
+
+    expect(database.db.prepare('PRAGMA table_info(questions)').all()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'model_name' })]),
+    );
+    expect(repository.list()).toEqual([
+      { id: 1, question: 'legacy', answer: 'saved' },
+      { id: 2, question: 'legacy', answer: 'saved' },
+    ]);
   });
 });

@@ -3,6 +3,10 @@ export interface Question {
   answer: string;
 }
 
+export interface GeneratedQuestion extends Question {
+  modelName: string;
+}
+
 export interface PersistedQuestion extends Question {
   id: number;
 }

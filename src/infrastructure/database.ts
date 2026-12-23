@@ -12,9 +12,16 @@ export class Database {
       CREATE TABLE IF NOT EXISTS questions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         question TEXT NOT NULL,
-        answer TEXT NOT NULL
+        answer TEXT NOT NULL,
+        model_name TEXT
       )
     `);
+    const columns = this.connection
+      .prepare('PRAGMA table_info(questions)')
+      .all() as Array<{ name: string }>;
+    if (!columns.some((column) => column.name === 'model_name')) {
+      this.connection.exec('ALTER TABLE questions ADD COLUMN model_name TEXT');
+    }
   }
 
   get db(): DatabaseSync {

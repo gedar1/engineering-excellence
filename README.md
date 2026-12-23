@@ -1,6 +1,14 @@
 # Engineering Excellence
 
-Primer entregable del proyecto de aprendizaje de ingeniería de software. Expone una API Fastify en TypeScript con una respuesta simulada, sin llamadas a proveedores externos de IA.
+Primer entregable del proyecto de aprendizaje de ingeniería de software. Expone una API Fastify en TypeScript con un proveedor de modelo simulado, sin llamadas a proveedores externos de IA.
+
+## Arquitectura de generación
+
+El dominio define el contrato `LanguageModel`, que recibe `{ question }` y devuelve `{ answer, modelName }`. `QuestionsService` recibe ese contrato por inyección, persiste la respuesta y el nombre del modelo, y devuelve la proyección HTTP actual sin metadatos adicionales. `FakeLanguageModel`, ubicado en infraestructura, implementa el contrato con una respuesta determinista y no usa red, secretos ni SDK externos. Las rutas dependen únicamente del servicio; `buildApp` compone el proveedor falso por defecto y permite inyectar otro en pruebas.
+
+La persistencia mantiene `model_name` como dato interno. `GET /questions` continúa proyectando solamente `id`, `question` y `answer`, por lo que el contrato HTTP no cambia.
+
+Para agregar un proveedor real en una iteración posterior, se debe implementar `LanguageModel` en infraestructura, mantener sus credenciales en variables de entorno o un gestor de secretos, y pasarlo a `buildApp` desde el punto de composición. Esta iteración no realiza llamadas externas.
 
 ## Requisitos
 
@@ -79,9 +87,9 @@ curl http://localhost:3000/questions
 
 ## Persistencia y límites de esta iteración
 
-La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta y su respuesta en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial.
+La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta, su respuesta y el nombre interno del modelo en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial.
 
-Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. La respuesta continúa siendo simulada. No hay proveedor de IA, autenticación, frontend, paginación ni operaciones de actualización o eliminación.
+Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. La respuesta la genera el adaptador local simulado. No hay autenticación, frontend, paginación ni operaciones de actualización o eliminación.
 
 ## Calidad
 

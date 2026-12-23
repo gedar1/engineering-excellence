@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { LanguageModel } from '../src/types/language-model.js';
 
 describe('API', () => {
   let app: FastifyInstance;
@@ -48,6 +49,30 @@ describe('API', () => {
         answer: 'This is a simulated answer for the first iteration.',
       },
     ]);
+  });
+
+  it('uses an injected model without changing the HTTP response shape', async () => {
+    const model: LanguageModel = {
+      generate: () => ({
+        answer: 'controlled answer',
+        modelName: 'controlled',
+      }),
+    };
+    await app.close();
+    app = buildApp({
+      databasePath: join(databaseDirectory, 'injected.sqlite'),
+      languageModel: model,
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      payload: { question: 'controlled question' },
+    });
+    expect(response.json()).toEqual({
+      question: 'controlled question',
+      answer: 'controlled answer',
+    });
   });
 
   it('rejects malformed JSON with a client error', async () => {

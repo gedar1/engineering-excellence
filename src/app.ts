@@ -2,12 +2,15 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { FastifyError } from 'fastify';
 import { DATABASE_PATH } from './config.js';
 import { Database } from './infrastructure/database.js';
+import { FakeLanguageModel } from './infrastructure/fake-language-model.js';
 import { QuestionsRepository } from './repositories/questions-repository.js';
 import { questionsRoutes } from './routes/questions.js';
 import { QuestionsService } from './services/questions-service.js';
+import type { LanguageModel } from './types/language-model.js';
 
 interface BuildAppOptions {
   databasePath?: string;
+  languageModel?: LanguageModel;
 }
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
@@ -16,7 +19,10 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
   const database = new Database(options.databasePath ?? DATABASE_PATH);
-  const service = new QuestionsService(new QuestionsRepository(database.db));
+  const service = new QuestionsService(
+    new QuestionsRepository(database.db),
+    options.languageModel ?? new FakeLanguageModel(),
+  );
 
   app.get('/health', async () => ({ status: 'ok' }));
   app.register(questionsRoutes, { service });

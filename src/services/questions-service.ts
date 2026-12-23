@@ -1,15 +1,21 @@
 import type { QuestionsRepository } from '../repositories/questions-repository.js';
+import type { LanguageModel } from '../types/language-model.js';
 import type { PersistedQuestion, Question } from '../types/question.js';
 
-const SIMULATED_ANSWER = 'This is a simulated answer for the first iteration.';
-
 export class QuestionsService {
-  constructor(private readonly repository: QuestionsRepository) {}
+  constructor(
+    private readonly repository: QuestionsRepository,
+    private readonly languageModel: LanguageModel,
+  ) {}
 
   ask(question: string): Question {
-    const result = { question, answer: SIMULATED_ANSWER };
-    this.repository.insert(result);
-    return result;
+    const generated = this.languageModel.generate({ question });
+    this.repository.insert({
+      question,
+      answer: generated.answer,
+      modelName: generated.modelName,
+    });
+    return { question, answer: generated.answer };
   }
 
   list(): PersistedQuestion[] {
