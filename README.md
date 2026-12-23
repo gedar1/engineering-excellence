@@ -133,3 +133,17 @@ docker compose down
 `docker compose down` detiene los servicios y conserva el volumen nombrado. La imagen compila la aplicación en una etapa separada y ejecuta solo `dist` y las dependencias de producción.
 
 `buildApp` crea la aplicación sin abrir un puerto. `src/server.ts` es el único punto de arranque, por lo que las pruebas usan inyección HTTP de Fastify sin iniciar un proceso servidor.
+
+## Evaluación D6
+
+El harness de `eval/` permite evaluar de forma reproducible el `FakeLanguageModel` antes de integrar proveedores reales. El dataset versionado está en `eval/dataset.json`; define casos dentro del alcance, criterios de coincidencia exacta y casos fuera del alcance. El runner de `src/evaluation/` recibe cualquier `LanguageModel`, así que otro modelo podrá inyectarse en código en una iteración posterior sin cambiar el dataset ni usar HTTP, red o credenciales.
+
+Ejecuta la evaluación con:
+
+```bash
+pnpm eval
+```
+
+El comando lee el dataset sin modificarlo, ejecuta los casos dentro del alcance y escribe reportes locales en `eval/reports/report.json` y `eval/reports/report.md`. Esa carpeta está excluida de Git. El resumen muestra los casos ejecutados, aprobados, fallidos y con error, la tasa de aprobación, la latencia total y promedio por caso, y el costo. El costo de `FakeLanguageModel` aparece como no disponible, porque el harness no inventa precios; el runner permite configurar un costo cuando un proveedor posterior tenga ese dato.
+
+La estrategia es determinista: un caso se aprueba cuando la respuesta y el nombre del modelo coinciden exactamente con su criterio. La tasa de aprobación mide el cumplimiento de esos criterios, no la calidad semántica de un modelo real. El harness no usa evaluadores LLM-as-a-judge, proveedores externos ni llamadas de red, por lo que la calidad, costo y comportamiento de proveedores reales quedan fuera de esta iteración.
