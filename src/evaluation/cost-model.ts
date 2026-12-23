@@ -14,6 +14,7 @@ export function isValidTokenUsage(
   if (!usage) return false;
   const values = [usage.inputTokens, usage.outputTokens, usage.totalTokens];
   return (
+    (usage.source === 'estimated' || usage.source === 'provider') &&
     values.every((value) => Number.isInteger(value) && value >= 0) &&
     usage.totalTokens === usage.inputTokens + usage.outputTokens
   );

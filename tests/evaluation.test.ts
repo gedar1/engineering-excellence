@@ -274,6 +274,23 @@ describe('evaluation runner', () => {
       dataset,
     );
     expect(inconsistent.metrics.tokenStatus).toBe('unavailable');
+
+    const invalidSource = evaluateDataset(
+      {
+        generate: () => ({
+          answer: expectedAnswer,
+          modelName: 'synthetic-model',
+          usage: {
+            inputTokens: 1,
+            outputTokens: 2,
+            totalTokens: 3,
+            source: 'unknown' as never,
+          },
+        }),
+      },
+      dataset,
+    );
+    expect(invalidSource.metrics.tokenStatus).toBe('unavailable');
   });
 
   it('keeps usage and cost unavailable for compatible outputs without usage', () => {
