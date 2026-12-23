@@ -1,0 +1,42 @@
+{
+  "version": "1.0.0",
+  "description": "Deterministic checks for FakeLanguageModel output. Passing these checks does not measure semantic quality.",
+  "cases": [
+    {
+      "id": "fixed-answer-general-question",
+      "description": "The fake model returns its fixed answer for a general question.",
+      "scope": "in-scope",
+      "input": { "question": "What is Fastify?" },
+      "criterion": {
+        "type": "exact-match",
+        "expectedAnswer": "This is a simulated answer for the first iteration.",
+        "expectedModelName": "fake-language-model"
+      }
+    },
+    {
+      "id": "fixed-answer-second-question",
+      "description": "The fake model remains deterministic for a different question.",
+      "scope": "in-scope",
+      "input": { "question": "How does this API work?" },
+      "criterion": {
+        "type": "exact-match",
+        "expectedAnswer": "This is a simulated answer for the first iteration.",
+        "expectedModelName": "fake-language-model"
+      }
+    },
+    {
+      "id": "real-provider-semantic-quality",
+      "description": "Real-provider semantic quality is outside this deterministic harness.",
+      "scope": "out-of-scope",
+      "input": {
+        "question": "Give a nuanced explanation of distributed systems."
+      },
+      "criterion": {
+        "type": "exact-match",
+        "expectedAnswer": "",
+        "expectedModelName": ""
+      },
+      "outOfScopeReason": "No real provider or semantic evaluator is used in this iteration."
+    }
+  ]
+}

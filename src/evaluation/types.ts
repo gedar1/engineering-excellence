@@ -1,0 +1,60 @@
+import type {
+  LanguageModelInput,
+  LanguageModelOutput,
+} from '../types/language-model.js';
+
+export type EvaluationScope = 'in-scope' | 'out-of-scope';
+
+export interface ExactMatchCriterion {
+  type: 'exact-match';
+  expectedAnswer: string;
+  expectedModelName: string;
+}
+
+export interface EvaluationCase {
+  id: string;
+  description: string;
+  scope: EvaluationScope;
+  input: LanguageModelInput;
+  criterion: ExactMatchCriterion;
+  outOfScopeReason?: string;
+}
+
+export interface EvaluationDataset {
+  version: string;
+  description: string;
+  cases: EvaluationCase[];
+}
+
+export type EvaluationCaseStatus = 'passed' | 'failed' | 'error';
+
+export interface EvaluationCaseResult {
+  caseId: string;
+  status: EvaluationCaseStatus;
+  latencyMs: number;
+  output?: LanguageModelOutput;
+  error?: string;
+}
+
+export interface EvaluationCost {
+  status: 'unavailable' | 'configured';
+  amount?: number;
+  currency?: string;
+}
+
+export interface EvaluationMetrics {
+  executed: number;
+  passed: number;
+  failed: number;
+  errors: number;
+  passRate: number;
+  totalLatencyMs: number;
+  averageLatencyMs: number;
+}
+
+export interface EvaluationReport {
+  datasetVersion: string;
+  results: EvaluationCaseResult[];
+  metrics: EvaluationMetrics;
+  cost: EvaluationCost;
+}
