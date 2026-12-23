@@ -115,6 +115,38 @@ describe('evaluation runner', () => {
     expect(report.cost).toEqual({ status: 'unavailable' });
   });
 
+  it('passes the quality gate when the pass rate reaches the threshold', () => {
+    const report = evaluateDataset(controlledModel, dataset, {
+      now: () => 10,
+      minPassRate: 0.5,
+    });
+
+    expect(report.qualityGate).toEqual({ minPassRate: 0.5, passed: true });
+  });
+
+  it('fails the quality gate when the pass rate is below the threshold', () => {
+    const report = evaluateDataset(controlledModel, dataset, {
+      now: () => 10,
+      minPassRate: 1,
+    });
+
+    expect(report.qualityGate).toEqual({ minPassRate: 1, passed: false });
+  });
+
+  it('fails the quality gate when a case has an execution error', () => {
+    const model: LanguageModel = {
+      generate: () => {
+        throw new Error('controlled failure');
+      },
+    };
+    const report = evaluateDataset(model, dataset, {
+      now: () => 10,
+      minPassRate: 0,
+    });
+
+    expect(report.qualityGate).toEqual({ minPassRate: 0, passed: false });
+  });
+
   it('supports explicitly configured cost without inventing a fake price', () => {
     const report = evaluateDataset(controlledModel, dataset, {
       now: () => 0,

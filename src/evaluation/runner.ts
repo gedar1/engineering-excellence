@@ -7,9 +7,12 @@ import type {
   EvaluationReport,
 } from './types.js';
 
+export const DEFAULT_MIN_PASS_RATE = 1;
+
 export interface EvaluationRunnerOptions {
   now?: () => number;
   cost?: EvaluationCost;
+  minPassRate?: number;
 }
 
 function evaluateCase(
@@ -57,22 +60,29 @@ export function evaluateDataset(
   const passed = results.filter((result) => result.status === 'passed').length;
   const failed = results.filter((result) => result.status === 'failed').length;
   const errors = results.filter((result) => result.status === 'error').length;
+  const minPassRate = options.minPassRate ?? DEFAULT_MIN_PASS_RATE;
+
+  const metrics = {
+    executed: results.length,
+    passed,
+    failed,
+    errors,
+    passRate: results.length === 0 ? 0 : passed / results.length,
+    totalLatencyMs,
+    averageLatencyMs:
+      results.length === 0
+        ? 0
+        : results.reduce((total, result) => total + result.latencyMs, 0) /
+          results.length,
+  };
 
   return {
     datasetVersion: dataset.version,
     results,
-    metrics: {
-      executed: results.length,
-      passed,
-      failed,
-      errors,
-      passRate: results.length === 0 ? 0 : passed / results.length,
-      totalLatencyMs,
-      averageLatencyMs:
-        results.length === 0
-          ? 0
-          : results.reduce((total, result) => total + result.latencyMs, 0) /
-            results.length,
+    metrics,
+    qualityGate: {
+      minPassRate,
+      passed: errors === 0 && metrics.passRate >= minPassRate,
     },
     cost: options.cost ?? { status: 'unavailable' },
   };

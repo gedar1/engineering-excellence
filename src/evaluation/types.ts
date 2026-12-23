@@ -52,9 +52,15 @@ export interface EvaluationMetrics {
   averageLatencyMs: number;
 }
 
+export interface EvaluationQualityGate {
+  minPassRate: number;
+  passed: boolean;
+}
+
 export interface EvaluationReport {
   datasetVersion: string;
   results: EvaluationCaseResult[];
   metrics: EvaluationMetrics;
+  qualityGate: EvaluationQualityGate;
   cost: EvaluationCost;
 }
