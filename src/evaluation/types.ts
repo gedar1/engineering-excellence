@@ -70,10 +70,19 @@ export interface EvaluationQualityGate {
   passed: boolean;
 }
 
+export type EvaluationBudgetStatus = 'unavailable' | 'passed' | 'failed';
+
+export interface EvaluationBudgetGate {
+  status: EvaluationBudgetStatus;
+  limit?: number;
+  estimatedCost?: number;
+}
+
 export interface EvaluationReport {
   datasetVersion: string;
   results: EvaluationCaseResult[];
   metrics: EvaluationMetrics;
   qualityGate: EvaluationQualityGate;
+  budgetGate: EvaluationBudgetGate;
   cost: EvaluationCost;
 }

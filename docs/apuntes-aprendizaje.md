@@ -254,3 +254,13 @@ Un ejemplo de política para un asistente interno sería:
 ### Pregunta de repaso
 
 Si mañana el asistente pudiera consultar una base de datos y enviar correos, ¿qué reglas de gobernanza definirías antes de conceder esos permisos?
+
+## Tema: tokens, costos y presupuesto de evaluación
+
+El harness registra `inputTokens`, `outputTokens` y `totalTokens` cuando el modelo entrega usage. `FakeLanguageModel` usa una aproximación determinista de `ceil(caracteres / 4)` para cada texto. Es un número simulado para probar el flujo, no el conteo de tokens de un proveedor real. Un adaptador futuro debe traducir el usage real del proveedor al contrato normalizado y declarar su origen como `provider`.
+
+Los precios de esta iteración son opcionales y siempre explícitos: `EVAL_INPUT_PRICE_USD_PER_1K_TOKENS` y `EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS` expresan dólares por cada 1.000 tokens. No hay precios predeterminados de OpenAI, Azure ni de otro proveedor. Si faltan precios o usage, el costo queda `unavailable`; el reporte no inventa un valor. Cuando hay precios, el reporte muestra el costo total y el promedio por caso.
+
+`EVAL_MAX_ESTIMATED_COST` define un límite en USD para un costo confirmado. El budget gate es independiente del quality gate: un resultado puede aprobar calidad y exceder presupuesto. Un costo `unavailable` deja el budget gate como `unavailable` y no bloquea la ejecución predeterminada. La CLI sí termina con código distinto de cero por una configuración inválida o por un presupuesto excedido.
+
+Estos números no incluyen cargos de red, almacenamiento, herramientas, descuentos, impuestos ni otros cargos de un proveedor. La medición simulada solo prepara contratos y controles; no sustituye una factura ni una medición real.

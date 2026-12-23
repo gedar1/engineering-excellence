@@ -59,13 +59,18 @@ const tsxCliPath = resolve(process.cwd(), 'node_modules/tsx/dist/cli.mjs');
 function runCli(
   minPassRate?: string,
   cwd = process.cwd(),
+  extraEnvironment: Record<string, string> = {},
 ): { status: number; stdout: string } {
   try {
     return {
       status: 0,
       stdout: execFileSync(process.execPath, [tsxCliPath, cliPath], {
         cwd,
-        env: { ...process.env, EVAL_MIN_PASS_RATE: minPassRate },
+        env: {
+          ...process.env,
+          EVAL_MIN_PASS_RATE: minPassRate,
+          ...extraEnvironment,
+        },
         encoding: 'utf8',
       }),
     };
@@ -236,10 +241,50 @@ describe('evaluation runner', () => {
           outputPricePer1KTokens: 1,
         },
       }),
+      maxEstimatedCost: 0,
     });
 
     expect(report.metrics.tokenStatus).toBe('unavailable');
     expect(report.cost).toEqual({ status: 'unavailable' });
+    expect(report.budgetGate).toEqual({ status: 'unavailable' });
+  });
+
+  it('keeps quality independent from a passed or exceeded budget', () => {
+    const model: LanguageModel = {
+      generate: (input) => ({
+        answer: expectedAnswer,
+        modelName: 'controlled-model',
+        usage: {
+          inputTokens: input.question.length,
+          outputTokens: 100,
+          totalTokens: input.question.length + 100,
+          source: 'estimated',
+        },
+      }),
+    };
+    const costModel = new CostModel({
+      'controlled-model': {
+        inputPricePer1KTokens: 2,
+        outputPricePer1KTokens: 4,
+      },
+    });
+    const passed = evaluateDataset(model, dataset, {
+      costModel,
+      maxEstimatedCost: 2,
+      minPassRate: 0.5,
+      now: () => 0,
+    });
+    const exceeded = evaluateDataset(model, dataset, {
+      costModel,
+      maxEstimatedCost: 0,
+      minPassRate: 0.5,
+      now: () => 0,
+    });
+
+    expect(passed.qualityGate.passed).toBe(true);
+    expect(passed.budgetGate.status).toBe('passed');
+    expect(exceeded.qualityGate.passed).toBe(true);
+    expect(exceeded.budgetGate.status).toBe('failed');
   });
 });
 
@@ -282,5 +327,29 @@ describe('evaluation CLI', () => {
   it('rejects a blank or out-of-range threshold', () => {
     expect(runCli('').status).toBe(1);
     expect(runCli('1.1').status).toBe(1);
+  });
+
+  it('rejects invalid budget configuration and fails an exceeded budget independently', () => {
+    expect(
+      runCli('1', process.cwd(), { EVAL_MAX_ESTIMATED_COST: '' }).status,
+    ).toBe(1);
+    expect(
+      runCli('1', process.cwd(), { EVAL_MAX_ESTIMATED_COST: '-1' }).status,
+    ).toBe(1);
+
+    const result = runCli('1', process.cwd(), {
+      EVAL_MAX_ESTIMATED_COST: '0',
+      EVAL_INPUT_PRICE_USD_PER_1K_TOKENS: '1',
+      EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS: '1',
+    });
+    expect(result.status).toBe(1);
+    const report = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'eval/reports/report.json'), 'utf8'),
+    ) as {
+      qualityGate: { passed: boolean };
+      budgetGate: { status: string };
+    };
+    expect(report.qualityGate.passed).toBe(true);
+    expect(report.budgetGate.status).toBe('failed');
   });
 });

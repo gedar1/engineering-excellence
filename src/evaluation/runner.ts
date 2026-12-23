@@ -16,6 +16,8 @@ export interface EvaluationRunnerOptions {
   cost?: EvaluationCost;
   costModel?: CostModel;
   minPassRate?: number;
+  /** Maximum confirmed estimated cost in USD. Unavailable cost never fails this gate. */
+  maxEstimatedCost?: number;
 }
 
 function evaluateCase(
@@ -121,6 +123,18 @@ export function evaluateDataset(
         : undefined,
   };
 
+  const budgetGate =
+    options.maxEstimatedCost === undefined || cost.status === 'unavailable'
+      ? { status: 'unavailable' as const }
+      : {
+          limit: options.maxEstimatedCost,
+          status:
+            (cost.amount ?? 0) <= options.maxEstimatedCost
+              ? ('passed' as const)
+              : ('failed' as const),
+          estimatedCost: cost.amount,
+        };
+
   return {
     datasetVersion: dataset.version,
     results,
@@ -129,6 +143,7 @@ export function evaluateDataset(
       minPassRate,
       passed: errors === 0 && metrics.passRate >= minPassRate,
     },
+    budgetGate,
     cost,
   };
 }
