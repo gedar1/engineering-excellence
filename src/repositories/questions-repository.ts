@@ -20,9 +20,7 @@ export class QuestionsRepository {
 
   list(): PersistedQuestion[] {
     const rows = this.database
-      .prepare(
-        'SELECT id, question, answer FROM questions ORDER BY id ASC',
-      )
+      .prepare('SELECT id, question, answer FROM questions ORDER BY id ASC')
       .all() as unknown as QuestionRow[];
     return rows;
   }

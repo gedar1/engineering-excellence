@@ -6,3 +6,9 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 3000
+      DATABASE_PATH: /app/data/questions.sqlite
+    volumes:
+      - questions-data:/app/data
+
+volumes:
+  questions-data:
