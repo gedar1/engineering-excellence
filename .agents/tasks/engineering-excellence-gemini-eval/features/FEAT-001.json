@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Crear una CLI Gemini local-only que valide configuración antes de cualquier llamada, inyecte Gemini en el runner existente y mantenga pnpm eval exclusivamente con FakeLanguageModel.",
+  "status": "completed",
+  "steps": [
+    "Extraer la ejecución y escritura de reportes compartidas desde src/evaluation/cli.ts sin cambiar evaluateDataset ni la salida del comando fake.",
+    "Añadir el script eval:gemini, un entrypoint dedicado y una fábrica testeable que exija MODEL_PROVIDER=gemini, GEMINI_API_KEY no vacía y GEMINI_MODEL no vacío/válido antes de construir GeminiLanguageModel.",
+    "Escribir reportes Gemini en eval/reports/gemini/ con identificación explícita, conservar métricas reales del runner y dejar costos unavailable salvo configuración explícita sin precios inventados.",
+    "Ampliar tests con cliente Gemini mock para selección de comando, variables faltantes, ausencia de llamadas y ejecución con usage provider; no usar red."
+  ],
+  "acceptance_criteria": [
+    "pnpm eval sigue creando el reporte fake existente y nunca construye GeminiLanguageModel.",
+    "pnpm eval:gemini falla sanitizadamente y sin llamadas cuando MODEL_PROVIDER, GEMINI_API_KEY o GEMINI_MODEL faltan o son inválidos.",
+    "La ejecución con GeminiClient mock reutiliza eval/dataset.json y evaluateDataset, genera rutas de reporte separadas y conserva aprobación, errores, latencia, tokens y estado de costo.",
+    "Ningún test realiza llamadas reales a Google y los endpoints HTTP no cambian."
+  ],
+  "verification": [
+    "pnpm test",
+    "pnpm eval",
+    "Ejecutar controles de entorno faltante para pnpm eval:gemini sin GEMINI_API_KEY y sin GEMINI_MODEL, confirmando fallo sin red",
+    "pnpm build",
+    "pnpm typecheck"
+  ],
+  "blocked_reason": null,
+  "findings": "Baseline leído: pnpm test pasa 6 archivos/48 tests. cli.ts hardcodea FakeLanguageModel y el runner ya acepta cualquier LanguageModel; GeminiLanguageModel permite inyección de GeminiClient y sanitiza errores. Implementada CLI local eval:gemini con validación previa de MODEL_PROVIDER, GEMINI_API_KEY y GEMINI_MODEL, reportes aislados en eval/reports/gemini/ y extracción compartida de ejecución/escritura. pnpm test pasa 7 archivos/52 tests; pnpm eval pasa con FakeLanguageModel y reportes fake; controles sin GEMINI_API_KEY y sin GEMINI_MODEL fallan con estado 1 sin construir cliente; pnpm build y pnpm typecheck pasan. No se realizaron llamadas reales a Gemini."
+}

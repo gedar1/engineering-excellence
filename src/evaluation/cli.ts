@@ -1,144 +1,17 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { FakeLanguageModel } from '../infrastructure/fake-language-model.js';
-import { CostModel } from './cost-model.js';
-import { DEFAULT_MIN_PASS_RATE, evaluateDataset } from './runner.js';
-import type { EvaluationDataset, EvaluationReport } from './types.js';
+import {
+  evaluateFromDataset,
+  evaluationFailed,
+  printEvaluationSummary,
+  writeEvaluationReports,
+} from './reporting.js';
 
-const projectRoot = process.cwd();
-const datasetPath = resolve(projectRoot, 'eval/dataset.json');
-const reportsDirectory = resolve(projectRoot, 'eval/reports');
+const reportsDirectory = resolve(process.cwd(), 'eval/reports');
+const report = await evaluateFromDataset(new FakeLanguageModel());
 
-function readMinPassRate(): number {
-  const configured = process.env.EVAL_MIN_PASS_RATE;
-  if (configured === undefined) return DEFAULT_MIN_PASS_RATE;
-  if (configured.trim() === '') {
-    throw new Error('EVAL_MIN_PASS_RATE must be a number between 0 and 1');
-  }
-  const minPassRate = Number(configured);
-  if (!Number.isFinite(minPassRate) || minPassRate < 0 || minPassRate > 1) {
-    throw new Error('EVAL_MIN_PASS_RATE must be a number between 0 and 1');
-  }
-  return minPassRate;
-}
+await writeEvaluationReports(report, reportsDirectory);
+printEvaluationSummary(report, 'eval/reports');
 
-function readNonNegativeNumber(name: string): number | undefined {
-  const configured = process.env[name];
-  if (configured === undefined) return undefined;
-  if (configured.trim() === '') {
-    throw new Error(`${name} must be a finite non-negative number`);
-  }
-  const value = Number(configured);
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`${name} must be a finite non-negative number`);
-  }
-  return value;
-}
-
-function readCostConfiguration(): CostModel | undefined {
-  const inputPrice = readNonNegativeNumber(
-    'EVAL_INPUT_PRICE_USD_PER_1K_TOKENS',
-  );
-  const outputPrice = readNonNegativeNumber(
-    'EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS',
-  );
-  if (inputPrice === undefined && outputPrice === undefined) return undefined;
-  if (inputPrice === undefined || outputPrice === undefined) {
-    throw new Error(
-      'EVAL_INPUT_PRICE_USD_PER_1K_TOKENS and EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS must be configured together',
-    );
-  }
-  return new CostModel({
-    'fake-language-model': {
-      inputPricePer1KTokens: inputPrice,
-      outputPricePer1KTokens: outputPrice,
-    },
-  });
-}
-
-function formatReportMarkdown(report: EvaluationReport): string {
-  const { metrics } = report;
-  const lines = [
-    '# Evaluation report',
-    '',
-    `Dataset version: ${report.datasetVersion}`,
-    '',
-    '## Summary',
-    '',
-    `- Executed: ${metrics.executed}`,
-    `- Passed: ${metrics.passed}`,
-    `- Failed: ${metrics.failed}`,
-    `- Errors: ${metrics.errors}`,
-    `- Pass rate: ${(metrics.passRate * 100).toFixed(2)}%`,
-    `- Minimum pass rate: ${(report.qualityGate.minPassRate * 100).toFixed(2)}%`,
-    `- Quality gate: ${report.qualityGate.passed ? 'passed' : 'failed'}`,
-    `- Input tokens: ${metrics.tokenStatus === 'available' ? metrics.inputTokens : 'unavailable'}`,
-    `- Output tokens: ${metrics.tokenStatus === 'available' ? metrics.outputTokens : 'unavailable'}`,
-    `- Total tokens: ${metrics.tokenStatus === 'available' ? metrics.totalTokens : 'unavailable'}`,
-    `- Token data: ${metrics.tokenStatus}`,
-    `- Estimated cost: ${report.cost.amount === undefined ? 'unavailable' : `${report.cost.amount} USD`}`,
-    `- Average estimated cost: ${metrics.averageEstimatedCost === undefined ? 'unavailable' : `${metrics.averageEstimatedCost} USD`}`,
-    `- Cost data: ${report.cost.status}`,
-    `- Budget gate: ${report.budgetGate.status}${report.budgetGate.limit === undefined ? '' : ` (limit ${report.budgetGate.limit} USD)`}`,
-    `- Total latency: ${metrics.totalLatencyMs.toFixed(2)} ms`,
-    `- Average latency: ${metrics.averageLatencyMs.toFixed(2)} ms`,
-    '',
-    '## Cases',
-    '',
-    '| Case | Status | Latency | Error |',
-    '| --- | --- | ---: | --- |',
-  ];
-
-  for (const result of report.results) {
-    lines.push(
-      `| ${result.caseId} | ${result.status} | ${result.latencyMs.toFixed(2)} ms | ${result.error ?? ''} |`,
-    );
-  }
-  return `${lines.join('\n')}\n`;
-}
-
-async function main(): Promise<void> {
-  const dataset = JSON.parse(
-    await readFile(datasetPath, 'utf8'),
-  ) as EvaluationDataset;
-  const report = await evaluateDataset(new FakeLanguageModel(), dataset, {
-    minPassRate: readMinPassRate(),
-    maxEstimatedCost: readNonNegativeNumber('EVAL_MAX_ESTIMATED_COST'),
-    costModel: readCostConfiguration(),
-  });
-
-  await mkdir(reportsDirectory, { recursive: true });
-  await writeFile(
-    resolve(reportsDirectory, 'report.json'),
-    `${JSON.stringify(report, null, 2)}\n`,
-    'utf8',
-  );
-  await writeFile(
-    resolve(reportsDirectory, 'report.md'),
-    formatReportMarkdown(report),
-    'utf8',
-  );
-
-  console.log(`Evaluation dataset ${report.datasetVersion}`);
-  console.log(
-    `Executed: ${report.metrics.executed} | Passed: ${report.metrics.passed} | Failed: ${report.metrics.failed} | Errors: ${report.metrics.errors}`,
-  );
-  console.log(`Pass rate: ${(report.metrics.passRate * 100).toFixed(2)}%`);
-  console.log(
-    `Quality gate: ${report.qualityGate.passed ? 'passed' : 'failed'} (minimum ${(report.qualityGate.minPassRate * 100).toFixed(2)}%)`,
-  );
-  console.log(
-    `Tokens: ${report.metrics.tokenStatus === 'available' ? `${report.metrics.inputTokens} input, ${report.metrics.outputTokens} output, ${report.metrics.totalTokens} total` : 'unavailable'}`,
-  );
-  console.log(
-    `Cost: ${report.cost.status}${report.cost.amount === undefined ? '' : ` (${report.cost.amount} USD, average ${report.metrics.averageEstimatedCost} USD)`}`,
-  );
-  console.log(`Budget gate: ${report.budgetGate.status}`);
-  console.log('Reports: eval/reports/report.json and eval/reports/report.md');
-
-  if (!report.qualityGate.passed || report.budgetGate.status === 'failed')
-    process.exitCode = 1;
-}
-
-await main();
+if (evaluationFailed(report)) process.exitCode = 1;

@@ -6,6 +6,7 @@ dist/
 !.env.example
 coverage/
 eval/reports/
+eval/reports/gemini/
 reports/
 .cache/
 *.sqlite
