@@ -4,15 +4,17 @@ import { config as defaultConfig, type AppConfig } from './config.js';
 import { Database } from './infrastructure/database.js';
 import { FakeLanguageModel } from './infrastructure/fake-language-model.js';
 import { GeminiLanguageModel } from './infrastructure/gemini-language-model.js';
+import type { GeminiClient } from './infrastructure/gemini-language-model.js';
 import { QuestionsRepository } from './repositories/questions-repository.js';
 import { questionsRoutes } from './routes/questions.js';
 import { QuestionsService } from './services/questions-service.js';
 import type { LanguageModel } from './types/language-model.js';
 
-interface BuildAppOptions {
+export interface BuildAppOptions {
   config?: AppConfig;
   databasePath?: string;
   languageModel?: LanguageModel;
+  geminiClient?: GeminiClient;
 }
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
@@ -25,7 +27,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const languageModel =
     options.languageModel ??
     (appConfig.modelProvider === 'gemini'
-      ? GeminiLanguageModel.fromEnvironment()
+      ? GeminiLanguageModel.fromEnvironment(
+          process.env,
+          appConfig.geminiModel,
+          options.geminiClient,
+        )
       : new FakeLanguageModel());
   const service = new QuestionsService(
     new QuestionsRepository(database.db),

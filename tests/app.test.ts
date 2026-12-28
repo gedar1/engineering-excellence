@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { GeminiClient } from '../src/infrastructure/gemini-language-model.js';
 import type { LanguageModel } from '../src/types/language-model.js';
 
 describe('API', () => {
@@ -83,6 +84,51 @@ describe('API', () => {
         answer: 'controlled answer',
       },
     ]);
+  });
+
+  it('selects Gemini only for explicit configuration and uses its configured model', async () => {
+    const previousApiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'local';
+    let request: { model: string; contents: string } | undefined;
+    const client: GeminiClient = {
+      models: {
+        generateContent: async (options) => {
+          request = options;
+          return { text: 'gemini answer' };
+        },
+      },
+    };
+
+    await app.close();
+    app = buildApp({
+      databasePath: join(databaseDirectory, 'gemini.sqlite'),
+      config: {
+        databasePath: 'ignored-by-test',
+        host: '127.0.0.1',
+        port: 3000,
+        modelProvider: 'gemini',
+        geminiModel: 'configured-model',
+      },
+      geminiClient: client,
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/questions',
+      payload: { question: 'configured question' },
+    });
+
+    expect(response.json()).toEqual({
+      question: 'configured question',
+      answer: 'gemini answer',
+    });
+    expect(request).toEqual({
+      model: 'configured-model',
+      contents: 'configured question',
+    });
+
+    if (previousApiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousApiKey;
   });
 
   it('rejects malformed JSON with a client error', async () => {

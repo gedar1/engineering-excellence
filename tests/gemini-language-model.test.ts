@@ -57,6 +57,27 @@ describe('GeminiLanguageModel', () => {
     expect(result.usage).toBeUndefined();
   });
 
+  it('leaves inconsistent usage metadata unavailable', async () => {
+    const client: GeminiClient = {
+      models: {
+        generateContent: async () => ({
+          text: 'answer',
+          usageMetadata: {
+            promptTokenCount: 3,
+            candidatesTokenCount: 4,
+            totalTokenCount: 99,
+          },
+        }),
+      },
+    };
+
+    const result = await new GeminiLanguageModel(client, 'test-model').generate(
+      { question: 'question' },
+    );
+
+    expect(result.usage).toBeUndefined();
+  });
+
   it('rejects a missing or blank API key without exposing it', () => {
     expect(() =>
       GeminiLanguageModel.fromEnvironment({ MODEL_PROVIDER: 'gemini' }),

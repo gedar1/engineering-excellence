@@ -34,17 +34,23 @@ const SAFE_ERROR_NAMES = new Set([
 function hasCompleteUsage(
   usage: GeminiResponse['usageMetadata'],
 ): usage is Required<NonNullable<GeminiResponse['usageMetadata']>> {
+  if (
+    usage === undefined ||
+    typeof usage.promptTokenCount !== 'number' ||
+    !Number.isSafeInteger(usage.promptTokenCount) ||
+    usage.promptTokenCount < 0 ||
+    typeof usage.candidatesTokenCount !== 'number' ||
+    !Number.isSafeInteger(usage.candidatesTokenCount) ||
+    usage.candidatesTokenCount < 0 ||
+    typeof usage.totalTokenCount !== 'number' ||
+    !Number.isSafeInteger(usage.totalTokenCount) ||
+    usage.totalTokenCount < 0
+  ) {
+    return false;
+  }
   return (
-    usage !== undefined &&
-    typeof usage.promptTokenCount === 'number' &&
-    Number.isSafeInteger(usage.promptTokenCount) &&
-    usage.promptTokenCount >= 0 &&
-    typeof usage.candidatesTokenCount === 'number' &&
-    Number.isSafeInteger(usage.candidatesTokenCount) &&
-    usage.candidatesTokenCount >= 0 &&
-    typeof usage.totalTokenCount === 'number' &&
-    Number.isSafeInteger(usage.totalTokenCount) &&
-    usage.totalTokenCount >= 0
+    usage.totalTokenCount ===
+    usage.promptTokenCount + usage.candidatesTokenCount
   );
 }
 
@@ -62,13 +68,17 @@ export class GeminiLanguageModel implements LanguageModel {
 
   static fromEnvironment(
     environment: NodeJS.ProcessEnv = process.env,
+    configuredModel?: string,
+    client?: GeminiClient,
   ): GeminiLanguageModel {
     const apiKey = environment.GEMINI_API_KEY;
     if (!apiKey?.trim())
       throw new Error('GEMINI_API_KEY is required when MODEL_PROVIDER=gemini');
     return new GeminiLanguageModel(
-      new GoogleGenAI({ apiKey }) as unknown as GeminiClient,
-      environment.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
+      client ?? (new GoogleGenAI({ apiKey }) as unknown as GeminiClient),
+      configuredModel?.trim() ||
+        environment.GEMINI_MODEL?.trim() ||
+        DEFAULT_GEMINI_MODEL,
     );
   }
 
