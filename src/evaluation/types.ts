@@ -11,12 +11,25 @@ export interface ExactMatchCriterion {
   expectedModelName: string;
 }
 
+export interface ContainsCriterion {
+  type: 'contains';
+  fragment: string;
+}
+
+export interface ContainsAllCriterion {
+  type: 'contains-all';
+  fragments: string[];
+}
+
+export type EvaluationCriterion =
+  ExactMatchCriterion | ContainsCriterion | ContainsAllCriterion;
+
 export interface EvaluationCase {
   id: string;
   description: string;
   scope: EvaluationScope;
   input: LanguageModelInput;
-  criterion: ExactMatchCriterion;
+  criterion: EvaluationCriterion;
   outOfScopeReason?: string;
 }
 
@@ -28,10 +41,18 @@ export interface EvaluationDataset {
 
 export type EvaluationCaseStatus = 'passed' | 'failed' | 'error';
 
+export interface CriterionEvaluation {
+  type: EvaluationCriterion['type'];
+  passed: boolean;
+  explanation: string;
+  missingFragments?: string[];
+}
+
 export interface EvaluationCaseResult {
   caseId: string;
   status: EvaluationCaseStatus;
   latencyMs: number;
+  criterionEvaluation?: CriterionEvaluation;
   output?: LanguageModelOutput;
   usage?: LanguageModelOutput['usage'];
   error?: string;

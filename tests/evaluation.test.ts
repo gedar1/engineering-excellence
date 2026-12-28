@@ -369,6 +369,97 @@ describe('evaluation runner', () => {
   });
 });
 
+describe('open-ended criteria', () => {
+  const openEndedModel: LanguageModel = {
+    generate: () => ({
+      answer: 'Fastify\u00a0is a FAST, schema-based framework for Node.js!',
+      modelName: 'open-model',
+    }),
+  };
+
+  it('evaluates contains and contains-all with normalized text', async () => {
+    const report = await evaluateDataset(openEndedModel, {
+      version: 'open-1',
+      description: 'Open-ended criteria',
+      cases: [
+        {
+          id: 'contains',
+          description: 'contains a concept',
+          scope: 'in-scope',
+          input: { question: 'What is Fastify?' },
+          criterion: { type: 'contains', fragment: 'FAST schema based' },
+        },
+        {
+          id: 'contains-all',
+          description: 'contains all concepts',
+          scope: 'in-scope',
+          input: { question: 'What is Fastify?' },
+          criterion: {
+            type: 'contains-all',
+            fragments: ['schema based', 'Node.js'],
+          },
+        },
+      ],
+    });
+
+    expect(report.results).toEqual([
+      expect.objectContaining({ caseId: 'contains', status: 'passed' }),
+      expect.objectContaining({ caseId: 'contains-all', status: 'passed' }),
+    ]);
+    expect(report.results[0]?.criterionEvaluation).toMatchObject({
+      type: 'contains',
+      passed: true,
+    });
+  });
+
+  it('explains missing concepts without claiming semantic truth', async () => {
+    const report = await evaluateDataset(openEndedModel, {
+      version: 'open-2',
+      description: 'Open-ended criteria',
+      cases: [
+        {
+          id: 'missing',
+          description: 'missing concept',
+          scope: 'in-scope',
+          input: { question: 'What is Fastify?' },
+          criterion: { type: 'contains-all', fragments: ['database'] },
+        },
+      ],
+    });
+
+    expect(report.results[0]).toMatchObject({
+      status: 'failed',
+      criterionEvaluation: {
+        type: 'contains-all',
+        missingFragments: ['database'],
+      },
+    });
+    expect(report.results[0]?.criterionEvaluation?.explanation).toContain(
+      'Missing required fragments',
+    );
+  });
+
+  it('rejects invalid criteria with a sanitized error', async () => {
+    await expect(
+      evaluateDataset(openEndedModel, {
+        version: 'invalid',
+        description: 'invalid',
+        cases: [
+          {
+            id: 'invalid',
+            description: 'invalid',
+            scope: 'in-scope',
+            input: { question: 'secret prompt' },
+            criterion: { type: 'unknown' } as never,
+          },
+        ],
+      }),
+    ).rejects.toThrow(
+      'Invalid evaluation dataset: cases contain an unsupported or malformed criterion',
+    );
+  });
+});
+
 describe('evaluation CLI', () => {
   it('exits successfully and writes a passing quality gate report', () => {
     const result = runCli('1');
@@ -451,6 +542,9 @@ describe('evaluation CLI', () => {
     const [firstCase] = dataset.cases;
     if (!firstCase) {
       throw new Error('Expected evaluation dataset case');
+    }
+    if (firstCase.criterion.type !== 'exact-match') {
+      throw new Error('Expected exact-match criterion');
     }
     firstCase.criterion.expectedAnswer = 'Different answer';
     writeFileSync(

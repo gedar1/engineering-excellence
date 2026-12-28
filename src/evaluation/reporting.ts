@@ -108,12 +108,12 @@ function formatReportMarkdown(
     '',
     '## Cases',
     '',
-    '| Case | Status | Latency | Error |',
-    '| --- | --- | ---: | --- |',
+    '| Case | Status | Latency | Criterion | Error |',
+    '| --- | --- | ---: | --- | --- |',
   ];
   for (const result of report.results) {
     lines.push(
-      `| ${result.caseId} | ${result.status} | ${result.latencyMs.toFixed(2)} ms | ${result.error ?? ''} |`,
+      `| ${result.caseId} | ${result.status} | ${result.latencyMs.toFixed(2)} ms | ${result.criterionEvaluation?.explanation ?? ''} | ${result.error ?? ''} |`,
     );
   }
   return `${lines.join('\n')}\n`;
