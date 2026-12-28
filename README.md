@@ -202,6 +202,29 @@ Los precios de prueba se configuran explícitamente por cada 1.000 tokens: `EVAL
 
 `EVAL_MAX_ESTIMATED_COST` define un presupuesto en USD. El budget gate es independiente del quality gate: el resultado puede tener calidad aprobada y presupuesto excedido. Un costo no disponible produce un budget gate `unavailable` y no bloquea la ejecución por defecto. La CLI devuelve código no cero por un límite excedido o por configuración inválida. Por ejemplo, esta ejecución controlada debe devolver código `1` sin modificar el dataset: `EVAL_MAX_ESTIMATED_COST=0 EVAL_INPUT_PRICE_USD_PER_1K_TOKENS=1 EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS=1 pnpm eval`. El cálculo no representa una factura: excluye cargos de proveedor que el harness no conoce.
 
+## Diagnóstico local de Gemini
+
+El diagnóstico es explícitamente local-only. Ejecuta una única solicitud mínima a Gemini y no forma parte de `pnpm eval`, GitHub Actions ni las pruebas automatizadas. Usa `GEMINI_API_KEY` solo desde el entorno, nunca la imprime, y toma `GEMINI_MODEL` del entorno; si no está definido, el modelo del diagnóstico es `gemini-2.5-flash`.
+
+Desde `engineering-excellence`, ejecuta:
+
+```bash
+pnpm gemini:diagnose
+```
+
+El comando imprime únicamente JSON sanitizado. En éxito incluye `result`, `model`, `hasText` y `hasUsage`. En error incluye `result`, `model`, `name` y `status`; nunca muestra el prompt, la respuesta completa, headers, el mensaje completo del proveedor ni la clave. Si falta `GEMINI_API_KEY`, termina sin hacer red y devuelve un código distinto de cero.
+
+Interpreta el campo `status` HTTP así:
+
+- `401`: la clave falta, es inválida o no se autenticó.
+- `403`: la cuenta o la clave no tiene permiso para usar el servicio o el modelo.
+- `404`: el modelo o el endpoint solicitado no existe con esa configuración.
+- `429`: se alcanzó la cuota o el límite de solicitudes; espera y revisa el uso.
+- `400`: la solicitud o la configuración no es válida.
+- Sin `status`: el fallo ocurrió antes de recibir una respuesta HTTP, por ejemplo por red, DNS o TLS.
+
+El diagnóstico no cambia el adaptador de la API. Para probar la API local se mantiene el flujo separado de `MODEL_PROVIDER=gemini` y `pnpm dev` descrito abajo.
+
 ## Proveedor Gemini local
 
 El proveedor predeterminado es `FakeLanguageModel`; `pnpm eval`, las pruebas y CI no usan red. La evaluación real/local de Gemini es manual y local-only: ejecuta `pnpm eval:gemini` únicamente desde tu sesión local, con `MODEL_PROVIDER=gemini`, `GEMINI_API_KEY` y `GEMINI_MODEL` definidos. No se ejecuta en CI, en tests ni como parte de `pnpm eval`, y no se agrega ningún otro proveedor. Usa una clave personal, nunca una credencial corporativa, y no la guardes en `.env` versionado, comandos persistidos, reportes o logs.

@@ -11,6 +11,7 @@
     "dev": "tsx watch src/server.ts",
     "eval": "tsx src/evaluation/cli.ts",
     "eval:gemini": "tsx src/evaluation/gemini-cli.ts",
+    "gemini:diagnose": "tsx src/diagnostics/gemini-diagnose.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
