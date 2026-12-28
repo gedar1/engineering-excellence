@@ -8,6 +8,10 @@ import type { EvaluationDataset, EvaluationReport } from './types.js';
 
 export const projectRoot = process.cwd();
 export const datasetPath = resolve(projectRoot, 'eval/dataset.json');
+export const geminiDatasetPath = resolve(
+  projectRoot,
+  'eval/gemini-dataset.json',
+);
 
 function readMinPassRate(): number {
   const configured = process.env.EVAL_MIN_PASS_RATE;
@@ -58,9 +62,10 @@ function readCostConfiguration(modelName: string): CostModel | undefined {
 
 export async function evaluateFromDataset(
   model: LanguageModel,
+  selectedDatasetPath: string = datasetPath,
 ): Promise<EvaluationReport> {
   const dataset = JSON.parse(
-    await readFile(datasetPath, 'utf8'),
+    await readFile(selectedDatasetPath, 'utf8'),
   ) as EvaluationDataset;
   return evaluateDataset(model, dataset, {
     minPassRate: readMinPassRate(),

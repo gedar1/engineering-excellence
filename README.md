@@ -188,7 +188,11 @@ El comando lee el dataset sin modificarlo, ejecuta los casos dentro del alcance 
 
 `pnpm eval:gemini` escribe sus artefactos únicamente en `eval/reports/gemini/`, un subdirectorio ignorado por Git. Los reportes locales pueden contener respuestas del modelo, por lo que deben tratarse como datos potencialmente sensibles: no se copian, comparten ni agregan al commit. Si falta usage o no se dispone de precios confirmados, el reporte muestra `unavailable`; nunca inventa ceros o costos. Los errores y la documentación no incluyen claves, prompts completos ni respuestas reales.
 
-La estrategia es determinista: un caso se aprueba cuando la respuesta y el nombre del modelo coinciden exactamente con su criterio. La tasa de aprobación mide el cumplimiento de esos criterios, no la calidad semántica de un modelo real. El harness no usa evaluadores LLM-as-a-judge, proveedores externos ni llamadas de red, por lo que la calidad, costo y comportamiento de proveedores reales quedan fuera de esta iteración.
+La evaluación determinista de `pnpm eval` usa `eval/dataset.json` y `exact-match` para proteger el comportamiento fijo de `FakeLanguageModel`. `exact-match` es una comprobación de texto y nombre de modelo, no una medida de calidad semántica. No se debe reutilizar para respuestas abiertas: una respuesta correcta de Gemini puede variar en redacción, orden y extensión.
+
+`pnpm eval:gemini` es explícito, local-only y usa el dataset separado `eval/gemini-dataset.json`. Sus casos usan `contains` o `contains-all` para comprobar conceptos esenciales, por ejemplo que una explicación mencione Node.js, un framework web, HTTP y plugins. Estos criterios normalizan Unicode NFKC, mayúsculas, puntuación y espacios antes de comparar fragmentos. Son comprobaciones léxicas deterministas: no prueban que la respuesta sea verdadera, completa o semánticamente adecuada. El reporte explica los fragmentos ausentes por caso. No se introduce LLM-as-a-judge en esta iteración.
+
+El harness no usa proveedores externos desde `pnpm eval`, CI o tests. La evaluación Gemini real solo se inicia manualmente con `pnpm eval:gemini`, y sus casos, reportes y límites permanecen separados.
 
 ### Tokens, costos y presupuesto del harness
 

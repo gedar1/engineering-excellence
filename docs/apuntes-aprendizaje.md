@@ -184,7 +184,13 @@ El acoplamiento actual está en la comparación exacta: el caso espera una respu
 
 Si el proveedor real devuelve `{ outputText, provider, usage }` en lugar de `{ answer, modelName }`, ¿en qué capa convertirías esos campos y por qué no cambiarías directamente el contrato del reporte?
 
-## Temas pendientes por estudiar
+### Decisión para respuestas abiertas
+
+`exact-match` protege el contrato textual de `FakeLanguageModel`, pero no es adecuado para Gemini: una respuesta correcta puede cambiar su redacción sin cambiar sus conceptos. Por eso `pnpm eval:gemini` carga `eval/gemini-dataset.json`, separado de `eval/dataset.json`, y usa `contains`/`contains-all` para exigir conceptos esenciales de Fastify.
+
+Estos criterios aplican una normalización determinista: Unicode NFKC, minúsculas, puntuación convertida en separadores y espacios compactados. La comparación resultante es léxica. Encontrar `Node.js`, `web framework`, `HTTP` y `plugins` no demuestra verdad, completitud ni comprensión semántica, y una ausencia puede ser un falso negativo por sinónimos. El reporte conserva la explicación y los fragmentos faltantes para que la limitación sea visible. Esta iteración no usa LLM-as-a-judge.
+
+### Temas pendientes por estudiar
 
 - **Evaluación semántica:** cómo medir si una respuesta es correcta aunque no coincida literalmente con el texto esperado.
 - **Diseño de datasets:** cobertura, casos normales, casos límite, casos fuera de alcance, balance y versionado.

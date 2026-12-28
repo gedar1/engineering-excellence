@@ -1,0 +1,31 @@
+{
+  "version": "gemini-1.0.0",
+  "description": "Local Gemini checks for essential Fastify concepts. Lexical criteria do not establish semantic truth.",
+  "cases": [
+    {
+      "id": "fastify-open-ended-definition",
+      "description": "A useful Fastify explanation identifies its ecosystem and purpose.",
+      "scope": "in-scope",
+      "input": {
+        "question": "Explain what Fastify is and why someone might use it in a Node.js application."
+      },
+      "criterion": {
+        "type": "contains-all",
+        "fragments": ["Node.js", "web framework", "HTTP", "plugins"]
+      }
+    },
+    {
+      "id": "unsupported-semantic-quality",
+      "description": "Broad semantic quality remains outside this lexical evaluation.",
+      "scope": "out-of-scope",
+      "input": {
+        "question": "Give a nuanced comparison of Fastify and every other web framework."
+      },
+      "criterion": {
+        "type": "contains-all",
+        "fragments": ["Fastify", "web framework"]
+      },
+      "outOfScopeReason": "This harness does not determine completeness, factual truth, or comparative quality."
+    }
+  ]
+}

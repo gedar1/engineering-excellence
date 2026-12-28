@@ -16,14 +16,20 @@ const dataset: EvaluationDataset = {
   cases: [
     {
       id: 'case-1',
-      description: 'Uses mocked provider output',
+      description: 'Uses mocked provider output with alternate wording',
       scope: 'in-scope',
-      input: { question: 'question' },
+      input: { question: 'Explain Fastify.' },
       criterion: {
-        type: 'exact-match',
-        expectedAnswer: 'answer',
-        expectedModelName: 'gemini-test-model',
+        type: 'contains-all',
+        fragments: ['Node.js', 'web framework', 'HTTP'],
       },
+    },
+    {
+      id: 'case-2',
+      description: 'Reports a missing required concept',
+      scope: 'in-scope',
+      input: { question: 'Explain Fastify plugins.' },
+      criterion: { type: 'contains', fragment: 'plugins' },
     },
   ],
 };
@@ -50,14 +56,16 @@ describe('Gemini evaluation factory', () => {
     expect(calls).toBe(0);
   });
 
-  it('evaluates the dataset with a mock client and preserves provider usage', async () => {
+  it('evaluates open-ended criteria with a mock client and preserves usage', async () => {
     let calls = 0;
     const client: GeminiClient = {
       models: {
-        generateContent: async () => {
+        generateContent: async ({ contents }) => {
           calls += 1;
           return {
-            text: 'answer',
+            text: contents.includes('plugins')
+              ? 'Fastify is a Node.js framework for HTTP services.'
+              : 'Fastify is a Node.js web framework for HTTP servers with plugins.',
             usageMetadata: {
               promptTokenCount: 2,
               candidatesTokenCount: 3,
@@ -72,15 +80,19 @@ describe('Gemini evaluation factory', () => {
       dataset,
     );
 
-    expect(calls).toBe(1);
+    expect(calls).toBe(2);
     expect(report.metrics).toMatchObject({
       passed: 1,
+      failed: 1,
       errors: 0,
       tokenStatus: 'available',
-      inputTokens: 2,
-      outputTokens: 3,
-      totalTokens: 5,
+      inputTokens: 4,
+      outputTokens: 6,
+      totalTokens: 10,
     });
+    expect(report.results[1]?.criterionEvaluation?.missingFragments).toEqual([
+      'plugins',
+    ]);
     expect(report.cost).toEqual({ status: 'unavailable' });
   });
 });
