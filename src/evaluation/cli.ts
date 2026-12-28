@@ -102,7 +102,7 @@ async function main(): Promise<void> {
   const dataset = JSON.parse(
     await readFile(datasetPath, 'utf8'),
   ) as EvaluationDataset;
-  const report = evaluateDataset(new FakeLanguageModel(), dataset, {
+  const report = await evaluateDataset(new FakeLanguageModel(), dataset, {
     minPassRate: readMinPassRate(),
     maxEstimatedCost: readNonNegativeNumber('EVAL_MAX_ESTIMATED_COST'),
     costModel: readCostConfiguration(),

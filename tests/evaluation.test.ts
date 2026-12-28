@@ -81,8 +81,10 @@ function runCli(
 }
 
 describe('evaluation runner', () => {
-  it('evaluates exact criteria and excludes out-of-scope cases', () => {
-    const report = evaluateDataset(controlledModel, dataset, { now: () => 10 });
+  it('evaluates exact criteria and excludes out-of-scope cases', async () => {
+    const report = await evaluateDataset(controlledModel, dataset, {
+      now: () => 10,
+    });
 
     expect(report.results).toEqual([
       expect.objectContaining({ caseId: 'passes', status: 'passed' }),
@@ -97,7 +99,25 @@ describe('evaluation runner', () => {
     });
   });
 
-  it('captures model exceptions without aborting remaining cases', () => {
+  it('awaits asynchronous model responses', async () => {
+    const model: LanguageModel = {
+      generate: async () => ({
+        answer: expectedAnswer,
+        modelName: 'controlled-model',
+      }),
+    };
+
+    const report = await evaluateDataset(model, {
+      ...dataset,
+      cases: [dataset.cases[0]!],
+    });
+
+    expect(report.results[0]).toMatchObject({
+      caseId: 'passes',
+      status: 'passed',
+    });
+  });
+  it('captures model exceptions without aborting remaining cases', async () => {
     let calls = 0;
     const model: LanguageModel = {
       generate: (input) => {
@@ -109,7 +129,7 @@ describe('evaluation runner', () => {
       },
     };
 
-    const report = evaluateDataset(model, dataset, { now: () => 20 });
+    const report = await evaluateDataset(model, dataset, { now: () => 20 });
 
     expect(calls).toBe(2);
     expect(report.results[0]).toMatchObject({
@@ -130,9 +150,9 @@ describe('evaluation runner', () => {
     });
   });
 
-  it('reports non-negative per-case and aggregate latency and unavailable cost', () => {
+  it('reports non-negative per-case and aggregate latency and unavailable cost', async () => {
     let tick = 0;
-    const report = evaluateDataset(controlledModel, dataset, {
+    const report = await evaluateDataset(controlledModel, dataset, {
       now: () => {
         tick += 3;
         return tick;
@@ -145,8 +165,8 @@ describe('evaluation runner', () => {
     expect(report.cost).toEqual({ status: 'unavailable' });
   });
 
-  it('passes the quality gate when the pass rate reaches the threshold', () => {
-    const report = evaluateDataset(controlledModel, dataset, {
+  it('passes the quality gate when the pass rate reaches the threshold', async () => {
+    const report = await evaluateDataset(controlledModel, dataset, {
       now: () => 10,
       minPassRate: 0.5,
     });
@@ -154,8 +174,8 @@ describe('evaluation runner', () => {
     expect(report.qualityGate).toEqual({ minPassRate: 0.5, passed: true });
   });
 
-  it('fails the quality gate when the pass rate is below the threshold', () => {
-    const report = evaluateDataset(controlledModel, dataset, {
+  it('fails the quality gate when the pass rate is below the threshold', async () => {
+    const report = await evaluateDataset(controlledModel, dataset, {
       now: () => 10,
       minPassRate: 1,
     });
@@ -163,13 +183,13 @@ describe('evaluation runner', () => {
     expect(report.qualityGate).toEqual({ minPassRate: 1, passed: false });
   });
 
-  it('fails the quality gate when a case has an execution error', () => {
+  it('fails the quality gate when a case has an execution error', async () => {
     const model: LanguageModel = {
-      generate: () => {
+      generate: async () => {
         throw new Error('controlled failure');
       },
     };
-    const report = evaluateDataset(model, dataset, {
+    const report = await evaluateDataset(model, dataset, {
       now: () => 10,
       minPassRate: 0,
     });
@@ -177,8 +197,8 @@ describe('evaluation runner', () => {
     expect(report.qualityGate).toEqual({ minPassRate: 0, passed: false });
   });
 
-  it('supports explicitly configured cost without inventing a fake price', () => {
-    const report = evaluateDataset(controlledModel, dataset, {
+  it('supports explicitly configured cost without inventing a fake price', async () => {
+    const report = await evaluateDataset(controlledModel, dataset, {
       now: () => 0,
       cost: { status: 'configured', amount: 0, currency: 'USD' },
     });
@@ -189,7 +209,7 @@ describe('evaluation runner', () => {
       currency: 'USD',
     });
   });
-  it('calculates configured synthetic cost and aggregates usage', () => {
+  it('calculates configured synthetic cost and aggregates usage', async () => {
     const model: LanguageModel = {
       generate: (input) => ({
         answer: expectedAnswer,
@@ -202,7 +222,7 @@ describe('evaluation runner', () => {
         },
       }),
     };
-    const report = evaluateDataset(model, dataset, {
+    const report = await evaluateDataset(model, dataset, {
       now: () => 0,
       costModel: new CostModel({
         'synthetic-model': {
@@ -232,7 +252,7 @@ describe('evaluation runner', () => {
     });
   });
 
-  it('marks malformed or inconsistent usage unavailable', () => {
+  it('marks malformed or inconsistent usage unavailable', async () => {
     const model: LanguageModel = {
       generate: (input) => ({
         answer: expectedAnswer,
@@ -245,7 +265,7 @@ describe('evaluation runner', () => {
         },
       }),
     };
-    const report = evaluateDataset(model, dataset, {
+    const report = await evaluateDataset(model, dataset, {
       costModel: new CostModel({
         'synthetic-model': {
           inputPricePer1KTokens: 1,
@@ -258,7 +278,7 @@ describe('evaluation runner', () => {
     expect(report.metrics.totalTokens).toBe(0);
     expect(report.cost).toEqual({ status: 'unavailable' });
 
-    const inconsistent = evaluateDataset(
+    const inconsistent = await evaluateDataset(
       {
         generate: () => ({
           answer: expectedAnswer,
@@ -275,7 +295,7 @@ describe('evaluation runner', () => {
     );
     expect(inconsistent.metrics.tokenStatus).toBe('unavailable');
 
-    const invalidSource = evaluateDataset(
+    const invalidSource = await evaluateDataset(
       {
         generate: () => ({
           answer: expectedAnswer,
@@ -293,8 +313,8 @@ describe('evaluation runner', () => {
     expect(invalidSource.metrics.tokenStatus).toBe('unavailable');
   });
 
-  it('keeps usage and cost unavailable for compatible outputs without usage', () => {
-    const report = evaluateDataset(controlledModel, dataset, {
+  it('keeps usage and cost unavailable for compatible outputs without usage', async () => {
+    const report = await evaluateDataset(controlledModel, dataset, {
       now: () => 0,
       costModel: new CostModel({
         'controlled-model': {
@@ -310,7 +330,7 @@ describe('evaluation runner', () => {
     expect(report.budgetGate).toEqual({ status: 'unavailable' });
   });
 
-  it('keeps quality independent from a passed or exceeded budget', () => {
+  it('keeps quality independent from a passed or exceeded budget', async () => {
     const model: LanguageModel = {
       generate: (input) => ({
         answer: expectedAnswer,
@@ -329,13 +349,13 @@ describe('evaluation runner', () => {
         outputPricePer1KTokens: 4,
       },
     });
-    const passed = evaluateDataset(model, dataset, {
+    const passed = await evaluateDataset(model, dataset, {
       costModel,
       maxEstimatedCost: 2,
       minPassRate: 0.5,
       now: () => 0,
     });
-    const exceeded = evaluateDataset(model, dataset, {
+    const exceeded = await evaluateDataset(model, dataset, {
       costModel,
       maxEstimatedCost: 0,
       minPassRate: 0.5,

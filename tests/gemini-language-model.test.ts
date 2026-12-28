@@ -6,21 +6,29 @@ import {
 
 describe('GeminiLanguageModel', () => {
   it('normalizes provider text and usage metadata', async () => {
+    let request: { model: string; contents: string } | undefined;
     const client: GeminiClient = {
       models: {
-        generateContent: async () => ({
-          text: 'answer',
-          usageMetadata: {
-            promptTokenCount: 3,
-            candidatesTokenCount: 4,
-            totalTokenCount: 7,
-          },
-        }),
+        generateContent: async (options) => {
+          request = options;
+          return {
+            text: 'answer',
+            usageMetadata: {
+              promptTokenCount: 3,
+              candidatesTokenCount: 4,
+              totalTokenCount: 7,
+            },
+          };
+        },
       },
     };
     const result = await new GeminiLanguageModel(client, 'test-model').generate(
       { question: 'question' },
     );
+    expect(request).toEqual({
+      model: 'test-model',
+      contents: 'question',
+    });
     expect(result.answer).toBe('answer');
     expect(result.modelName).toBe('test-model');
     expect(result.usage).toEqual({

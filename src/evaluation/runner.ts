@@ -20,18 +20,15 @@ export interface EvaluationRunnerOptions {
   maxEstimatedCost?: number;
 }
 
-function evaluateCase(
+async function evaluateCase(
   model: LanguageModel,
   evaluationCase: EvaluationCase,
   now: () => number,
-): EvaluationCaseResult {
+): Promise<EvaluationCaseResult> {
   const startedAt = now();
 
   try {
-    const output = model.generate(evaluationCase.input) as Extract<
-      Awaited<ReturnType<LanguageModel['generate']>>,
-      { answer: string }
-    >;
+    const output = await model.generate(evaluationCase.input);
     const latencyMs = Math.max(0, now() - startedAt);
     const passed =
       evaluationCase.criterion.type === 'exact-match' &&
@@ -55,16 +52,19 @@ function evaluateCase(
   }
 }
 
-export function evaluateDataset(
+export async function evaluateDataset(
   model: LanguageModel,
   dataset: EvaluationDataset,
   options: EvaluationRunnerOptions = {},
-): EvaluationReport {
+): Promise<EvaluationReport> {
   const now = options.now ?? (() => performance.now());
   const startedAt = now();
-  const results = dataset.cases
-    .filter((evaluationCase) => evaluationCase.scope === 'in-scope')
-    .map((evaluationCase) => evaluateCase(model, evaluationCase, now));
+  const results: EvaluationCaseResult[] = [];
+  for (const evaluationCase of dataset.cases) {
+    if (evaluationCase.scope === 'in-scope') {
+      results.push(await evaluateCase(model, evaluationCase, now));
+    }
+  }
   const totalLatencyMs = Math.max(0, now() - startedAt);
   const passed = results.filter((result) => result.status === 'passed').length;
   const failed = results.filter((result) => result.status === 'failed').length;
