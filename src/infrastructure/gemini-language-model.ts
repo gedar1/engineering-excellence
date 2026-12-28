@@ -22,6 +22,38 @@ export interface GeminiResponse {
   };
 }
 
+const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
+const SAFE_ERROR_NAMES = new Set([
+  'Error',
+  'TypeError',
+  'AbortError',
+  'TimeoutError',
+  'NetworkError',
+]);
+
+function hasCompleteUsage(
+  usage: GeminiResponse['usageMetadata'],
+): usage is Required<NonNullable<GeminiResponse['usageMetadata']>> {
+  return (
+    usage !== undefined &&
+    typeof usage.promptTokenCount === 'number' &&
+    Number.isSafeInteger(usage.promptTokenCount) &&
+    usage.promptTokenCount >= 0 &&
+    typeof usage.candidatesTokenCount === 'number' &&
+    Number.isSafeInteger(usage.candidatesTokenCount) &&
+    usage.candidatesTokenCount >= 0 &&
+    typeof usage.totalTokenCount === 'number' &&
+    Number.isSafeInteger(usage.totalTokenCount) &&
+    usage.totalTokenCount >= 0
+  );
+}
+
+function safeErrorName(error: unknown): string {
+  if (!(error instanceof Error) || !SAFE_ERROR_NAMES.has(error.name))
+    return 'unknown error';
+  return error.name;
+}
+
 export class GeminiLanguageModel implements LanguageModel {
   constructor(
     private readonly client: GeminiClient,
@@ -32,11 +64,11 @@ export class GeminiLanguageModel implements LanguageModel {
     environment: NodeJS.ProcessEnv = process.env,
   ): GeminiLanguageModel {
     const apiKey = environment.GEMINI_API_KEY;
-    if (!apiKey)
+    if (!apiKey?.trim())
       throw new Error('GEMINI_API_KEY is required when MODEL_PROVIDER=gemini');
     return new GeminiLanguageModel(
       new GoogleGenAI({ apiKey }) as unknown as GeminiClient,
-      environment.GEMINI_MODEL ?? 'gemini-2.0-flash',
+      environment.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
     );
   }
 
@@ -52,23 +84,19 @@ export class GeminiLanguageModel implements LanguageModel {
         answer: response.text ?? '',
         modelName: this.modelName,
       };
-      if (
-        usage?.promptTokenCount !== undefined ||
-        usage?.candidatesTokenCount !== undefined ||
-        usage?.totalTokenCount !== undefined
-      ) {
+      if (hasCompleteUsage(usage)) {
         result.usage = {
-          inputTokens: usage.promptTokenCount ?? 0,
-          outputTokens: usage.candidatesTokenCount ?? 0,
-          totalTokens: usage.totalTokenCount ?? 0,
+          inputTokens: usage.promptTokenCount,
+          outputTokens: usage.candidatesTokenCount,
+          totalTokens: usage.totalTokenCount,
           source: 'provider',
         };
       }
-      result.latencyMs = Math.round(performance.now() - started);
+      result.latencyMs = Math.max(0, Math.round(performance.now() - started));
       return result;
     } catch (error) {
       throw new Error(
-        `Gemini provider request failed: ${error instanceof Error ? error.name : 'unknown error'}`,
+        `Gemini provider request failed: ${safeErrorName(error)}`,
       );
     }
   }

@@ -32,6 +32,35 @@ describe('GeminiLanguageModel', () => {
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
   });
 
+  it('leaves incomplete usage metadata unavailable', async () => {
+    const client: GeminiClient = {
+      models: {
+        generateContent: async () => ({
+          text: 'answer',
+          usageMetadata: { promptTokenCount: 3, totalTokenCount: 7 },
+        }),
+      },
+    };
+
+    const result = await new GeminiLanguageModel(client, 'test-model').generate(
+      { question: 'question' },
+    );
+
+    expect(result.usage).toBeUndefined();
+  });
+
+  it('rejects a missing or blank API key without exposing it', () => {
+    expect(() =>
+      GeminiLanguageModel.fromEnvironment({ MODEL_PROVIDER: 'gemini' }),
+    ).toThrow('GEMINI_API_KEY is required when MODEL_PROVIDER=gemini');
+    expect(() =>
+      GeminiLanguageModel.fromEnvironment({
+        MODEL_PROVIDER: 'gemini',
+        GEMINI_API_KEY: '   ',
+      }),
+    ).toThrow('GEMINI_API_KEY is required when MODEL_PROVIDER=gemini');
+  });
+
   it('does not expose provider error details', async () => {
     const client: GeminiClient = {
       models: {

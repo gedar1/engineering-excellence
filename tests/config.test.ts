@@ -24,6 +24,29 @@ describe('configuration', () => {
     });
   });
 
+  it('loads the explicit Gemini provider without reading secrets for fake', () => {
+    expect(
+      loadConfig({
+        MODEL_PROVIDER: 'gemini',
+        GEMINI_MODEL: 'gemini-test',
+      }),
+    ).toEqual({
+      databasePath: 'data/questions.sqlite',
+      host: '0.0.0.0',
+      port: 3000,
+      modelProvider: 'gemini',
+      geminiModel: 'gemini-test',
+    });
+    expect(
+      loadConfig({ GEMINI_MODEL: 'ignored', MODEL_PROVIDER: 'fake' }),
+    ).toEqual({
+      databasePath: 'data/questions.sqlite',
+      host: '0.0.0.0',
+      port: 3000,
+      modelProvider: 'fake',
+    });
+  });
+
   it.each([
     ['DATABASE_PATH', { DATABASE_PATH: '  ' }],
     ['HOST', { HOST: '' }],

@@ -1,6 +1,6 @@
 # Engineering Excellence
 
-Primer entregable del proyecto de aprendizaje de ingeniería de software. Expone una API Fastify en TypeScript con un proveedor de modelo simulado, sin llamadas a proveedores externos de IA.
+Primer entregable del proyecto de aprendizaje de ingeniería de software. Expone una API Fastify en TypeScript con `FakeLanguageModel` por defecto y un adaptador opcional de Gemini para ejecuciones locales explícitas.
 
 ## Arquitectura de generación
 
@@ -8,7 +8,7 @@ El dominio define el contrato `LanguageModel`, que recibe `{ question }` y devue
 
 La persistencia mantiene `model_name` como dato interno. `GET /questions` continúa proyectando solamente `id`, `question` y `answer`, por lo que el contrato HTTP no cambia.
 
-Para agregar un proveedor real en una iteración posterior, se debe implementar `LanguageModel` en infraestructura, mantener sus credenciales en variables de entorno o un gestor de secretos, y pasarlo a `buildApp` desde el punto de composición. Esta iteración no realiza llamadas externas.
+Para agregar un proveedor real, se implementa `LanguageModel` en infraestructura, se mantienen las credenciales en variables de entorno o un gestor de secretos y se selecciona desde el punto de composición. En esta iteración el adaptador oficial `@google/genai` está fijado exactamente en `1.38.0`. Se eligió porque es el SDK oficial actual para Gemini y ofrece soporte para TypeScript/Node.js 22 sin depender de la integración de Copilot.
 
 ## Requisitos
 
@@ -36,7 +36,7 @@ La aplicación usa `data/questions.sqlite` por defecto. Se puede cambiar con `DA
 DATABASE_PATH=data/local.sqlite pnpm dev
 ```
 
-La configuración permitida está limitada a `DATABASE_PATH`, `HOST` y `PORT`. `.env.example` documenta valores no sensibles; el servidor no carga credenciales ni proveedores externos.
+La configuración permitida está limitada a `DATABASE_PATH`, `HOST`, `PORT` y la selección explícita de proveedor. `.env.example` documenta valores no sensibles. `MODEL_PROVIDER` queda en `fake` si se omite; solo `MODEL_PROVIDER=gemini` activa la lectura de `GEMINI_API_KEY` y `GEMINI_MODEL`.
 
 | Variable        | Propósito           | Regla operativa                                                                   |
 | --------------- | ------------------- | --------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ La configuración permitida está limitada a `DATABASE_PATH`, `HOST` y `PORT`. `
 | `HOST`          | Interfaz de escucha | Valor explícito, como `127.0.0.1` en local o `0.0.0.0` en Docker                  |
 | `PORT`          | Puerto HTTP         | Entero entre 1 y 65535                                                            |
 
-No se aceptan variables de proveedor, claves API ni contraseñas como parte del contrato de configuración de esta iteración. Una configuración inválida detiene el arranque e identifica solo el nombre de la variable, nunca su valor.
+No se acepta una clave API cuando el proveedor falso está activo. Una configuración inválida detiene el arranque e identifica solo el nombre de la variable, nunca su valor.
 
 Para ejecutar la versión compilada: `pnpm build` y luego `pnpm start`. El servidor escucha en `http://localhost:3000`; también se pueden configurar `PORT` y `HOST`.
 

@@ -267,4 +267,15 @@ Estos números no incluyen cargos de red, almacenamiento, herramientas, descuent
 
 ### Adaptador Gemini
 
-Gemini es una integración optativa para pruebas manuales locales. FakeLanguageModel sigue siendo el proveedor determinista para evaluación y CI. Activar `MODEL_PROVIDER=gemini` requiere `GEMINI_API_KEY`; no se usan credenciales de Copilot corporativo. La respuesta usa los metadatos de uso que entrega Gemini y no inventa tokens o costos ausentes. Las llamadas pueden generar cargos y están sujetas a límites del modelo.
+Gemini es una integración optativa para pruebas manuales locales. `FakeLanguageModel` sigue siendo el proveedor determinista para evaluación, pruebas y CI. Activar `MODEL_PROVIDER=gemini` requiere `GEMINI_API_KEY`; no se usan credenciales de Copilot corporativo. El SDK oficial `@google/genai` está fijado en `1.38.0` por compatibilidad reproducible con Node.js 22. `GEMINI_MODEL` es opcional y usa `gemini-2.0-flash` por defecto.
+
+Prueba manual, solo con una clave personal configurada en el entorno y sin guardar la salida:
+
+```bash
+export MODEL_PROVIDER=gemini
+export GEMINI_API_KEY
+pnpm dev
+curl.exe --max-time 30 -X POST http://127.0.0.1:3000/questions -H "content-type: application/json" -d '{"question":"Explica qué es Fastify en una frase"}'
+```
+
+Gemini puede generar costos y está sujeto a límites. El adaptador mide la latencia local de la solicitud, conserva el nombre configurado y solo publica tokens cuando Gemini entrega los tres contadores válidos. Los campos incompletos y el costo quedan `unavailable`; no se inventan ceros ni precios. Los errores no incluyen la clave, el prompt completo ni el cuerpo de respuesta del proveedor.

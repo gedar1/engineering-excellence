@@ -45,7 +45,7 @@ export function loadConfig(
     host,
     port,
     ...(environment.MODEL_PROVIDER ? { modelProvider } : {}),
-    ...(environment.GEMINI_MODEL
+    ...(modelProvider === 'gemini' && environment.GEMINI_MODEL
       ? { geminiModel: environment.GEMINI_MODEL }
       : {}),
   };
