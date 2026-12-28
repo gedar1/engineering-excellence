@@ -279,3 +279,24 @@ curl.exe --max-time 30 -X POST http://127.0.0.1:3000/questions -H "content-type:
 ```
 
 Gemini puede generar costos y está sujeto a límites. El adaptador mide la latencia local de la solicitud, conserva el nombre configurado y solo publica tokens cuando Gemini entrega los tres contadores válidos. Los campos incompletos y el costo quedan `unavailable`; no se inventan ceros ni precios. Los errores no incluyen la clave, el prompt completo ni el cuerpo de respuesta del proveedor.
+
+## Operación local de Gemini y metadatos incompletos
+
+Gemini es una integración optativa para una prueba manual local. `FakeLanguageModel` sigue siendo el proveedor determinista para evaluación, pruebas y CI. El SDK oficial `@google/genai` está fijado en `1.38.0` en `package.json` y el lockfile, por compatibilidad reproducible con Node.js 22. No se usan ni se intentan extraer credenciales o créditos corporativos de Copilot.
+
+La prueba manual debe ejecutarse solo con una clave personal configurada temporalmente en el entorno. No se automatiza en CI, `pnpm eval` ni los tests, y no se guardan sus respuestas o reportes en Git:
+
+```bash
+export MODEL_PROVIDER=gemini
+read -rsp 'GEMINI_API_KEY personal: ' GEMINI_API_KEY; export GEMINI_API_KEY; echo
+export GEMINI_MODEL=gemini-2.0-flash
+pnpm dev
+curl.exe --max-time 30 -X POST http://127.0.0.1:3000/questions \\
+  -H "content-type: application/json" \\
+  -d '{"question":"Explica qué es Fastify en una frase"}'
+unset GEMINI_API_KEY
+```
+
+En PowerShell se puede usar `$env:MODEL_PROVIDER = 'gemini'` y `$env:GEMINI_API_KEY = Read-Host 'GEMINI_API_KEY personal'` en la sesión actual. La llamada puede generar costos y consumir límites de tasa, contexto y cuota que dependen del modelo, la cuenta y la región. Revisa el panel de uso de Google, define un presupuesto personal y limita las solicitudes.
+
+Gemini solo publica `inputTokens`, `outputTokens` y `totalTokens` cuando entrega los tres contadores válidos, con origen `provider`. Si algún contador falta o es inválido, `usage` queda `unavailable`, nunca cero inventado. El costo también queda `unavailable` cuando no existen precios y datos confirmados. Los errores no incluyen la clave, el prompt completo ni la respuesta del proveedor.

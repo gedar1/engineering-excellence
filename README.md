@@ -36,13 +36,16 @@ La aplicación usa `data/questions.sqlite` por defecto. Se puede cambiar con `DA
 DATABASE_PATH=data/local.sqlite pnpm dev
 ```
 
-La configuración permitida está limitada a `DATABASE_PATH`, `HOST`, `PORT` y la selección explícita de proveedor. `.env.example` documenta valores no sensibles. `MODEL_PROVIDER` queda en `fake` si se omite; solo `MODEL_PROVIDER=gemini` activa la lectura de `GEMINI_API_KEY` y `GEMINI_MODEL`.
+La configuración permitida incluye `DATABASE_PATH`, `HOST`, `PORT`, `MODEL_PROVIDER`, `GEMINI_API_KEY` y `GEMINI_MODEL`. `.env.example` contiene solo valores seguros y deja `MODEL_PROVIDER=fake` como predeterminado. Solo `MODEL_PROVIDER=gemini` activa la lectura de `GEMINI_API_KEY` y `GEMINI_MODEL`; con `fake`, la aplicación no necesita red ni una clave.
 
-| Variable        | Propósito           | Regla operativa                                                                   |
-| --------------- | ------------------- | --------------------------------------------------------------------------------- |
-| `DATABASE_PATH` | Ruta de SQLite      | Ruta local o de volumen; no debe apuntar a un secreto ni a una ruta no escribible |
-| `HOST`          | Interfaz de escucha | Valor explícito, como `127.0.0.1` en local o `0.0.0.0` en Docker                  |
-| `PORT`          | Puerto HTTP         | Entero entre 1 y 65535                                                            |
+| Variable         | Propósito           | Regla operativa                                                                   |
+| ---------------- | ------------------- | --------------------------------------------------------------------------------- |
+| `DATABASE_PATH`  | Ruta de SQLite      | Ruta local o de volumen; no debe apuntar a un secreto ni a una ruta no escribible |
+| `HOST`           | Interfaz de escucha | Valor explícito, como `127.0.0.1` en local o `0.0.0.0` en Docker                  |
+| `PORT`           | Puerto HTTP         | Entero entre 1 y 65535                                                            |
+| `MODEL_PROVIDER` | Proveedor           | `fake` por defecto; solo `gemini` activa el proveedor real                        |
+| `GEMINI_API_KEY` | Clave personal      | Obligatoria solo para `gemini`; nunca se guarda ni se imprime                     |
+| `GEMINI_MODEL`   | Modelo Gemini       | Opcional; por defecto `gemini-2.0-flash`                                          |
 
 No se acepta una clave API cuando el proveedor falso está activo. Una configuración inválida detiene el arranque e identifica solo el nombre de la variable, nunca su valor.
 
@@ -77,7 +80,7 @@ sqlite3 data/questions.sqlite "SELECT id, question, answer FROM questions ORDER 
 
 ## API
 
-`POST /questions` recibe un objeto JSON con una propiedad `question` de texto no vacío de hasta 1000 caracteres. Responde con la pregunta y una respuesta simulada:
+`POST /questions` recibe un objeto JSON con una propiedad `question` de texto no vacío de hasta 1000 caracteres. Responde con la pregunta y una respuesta del proveedor seleccionado. Con `fake` la respuesta es determinista; con `gemini` proviene de la solicitud manual local:
 
 ```bash
 curl -X POST http://localhost:3000/questions \\
@@ -97,9 +100,9 @@ curl http://localhost:3000/questions
 
 ## Persistencia y límites de esta iteración
 
-La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta y su respuesta en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial.
+La API separa las rutas Fastify, el servicio de preguntas, el repositorio y la conexión de base de datos. SQLite guarda cada pregunta y su respuesta en el archivo indicado por `DATABASE_PATH`; al reiniciar la aplicación, `GET /questions` conserva el historial. La respuesta puede venir de `FakeLanguageModel` o de Gemini según la configuración, pero la forma HTTP permanece igual.
 
-Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. La respuesta continúa siendo simulada. No hay proveedor de IA, autenticación, frontend, paginación ni operaciones de actualización o eliminación.
+Node.js 22 incluye `node:sqlite`, por lo que esta iteración no añade una dependencia nativa adicional ni necesita compilar un driver externo. El proveedor fake no usa IA ni red; Gemini es opcional y solo se activa con configuración explícita. No hay autenticación, frontend, paginación ni operaciones de actualización o eliminación.
 
 ## Seguridad y gobierno
 
@@ -193,4 +196,34 @@ Los precios de prueba se configuran explícitamente por cada 1.000 tokens: `EVAL
 
 ## Proveedor Gemini local
 
-El proveedor predeterminado es `FakeLanguageModel`; `pnpm eval`, las pruebas y CI no usan red. Para una ejecución manual local, copia `.env.example`, define `MODEL_PROVIDER=gemini`, `GEMINI_API_KEY` y opcionalmente `GEMINI_MODEL`, y ejecuta `pnpm dev`. La clave nunca debe entrar al repositorio ni a logs. El SDK oficial `@google/genai` está fijado en `1.38.0`; Gemini puede generar costos, estar sujeto a límites y devolver metadatos de tokens incompletos, que se reportan como no disponibles.
+El proveedor predeterminado es `FakeLanguageModel`; `pnpm eval`, las pruebas y CI no usan red. El adaptador real usa el SDK oficial `@google/genai` fijado exactamente en `1.38.0`, una versión declarada en `package.json` y `pnpm-lock.yaml` para mantener instalaciones reproducibles en Node.js 22. No usa ni intenta obtener credenciales o créditos corporativos de Copilot.
+
+### Smoke test manual, solo local
+
+Esta prueba es deliberada y puede consumir cuota o generar cargos. No debe ejecutarse en CI, en `pnpm eval`, dentro de las pruebas automatizadas ni con una clave corporativa. Usa únicamente una clave personal de Gemini, mantenla en el entorno y nunca la pegues en un archivo versionado, una orden guardada, un reporte o un log.
+
+En Bash:
+
+```bash
+export MODEL_PROVIDER=gemini
+read -rsp 'GEMINI_API_KEY personal: ' GEMINI_API_KEY; export GEMINI_API_KEY; echo
+export GEMINI_MODEL=gemini-2.0-flash # opcional
+pnpm dev
+curl.exe --max-time 30 -X POST http://127.0.0.1:3000/questions \\
+  -H "content-type: application/json" \\
+  -d '{"question":"Explica qué es Fastify en una frase"}'
+```
+
+En PowerShell, define la clave solo para la sesión actual:
+
+```powershell
+$env:MODEL_PROVIDER = 'gemini'
+$env:GEMINI_API_KEY = Read-Host 'GEMINI_API_KEY personal'
+$env:GEMINI_MODEL = 'gemini-2.0-flash'
+pnpm dev
+curl.exe --max-time 30 -X POST http://127.0.0.1:3000/questions -H 'content-type: application/json' -d '{"question":"Explica qué es Fastify en una frase"}'
+```
+
+Después detén el servidor y limpia la variable de la sesión (`unset GEMINI_API_KEY` en Bash o `Remove-Item Env:GEMINI_API_KEY` en PowerShell). La respuesta se persiste en SQLite local; no la copies a Git. `GET /health`, `POST /questions` y `GET /questions` conservan sus contratos HTTP.
+
+Gemini puede generar costos y está sujeto a límites de cuota, tasa, contexto y disponibilidad que dependen de la cuenta, el modelo y la región. Revisa la documentación y el panel de uso de Google antes de probarlo, define un presupuesto personal y limita las solicitudes manuales. El adaptador mide la latencia local. Solo normaliza `inputTokens`, `outputTokens` y `totalTokens` cuando Gemini entrega los tres contadores válidos, con origen `provider`; si falta cualquiera, `usage` queda `unavailable` (no se representa como cero). El contrato tampoco inventa un costo cuando no existe información de precio. Los errores normalizados contienen solo un nombre de error seguro, nunca la clave, el prompt completo ni la respuesta del proveedor.
