@@ -38,7 +38,9 @@ Sus piezas típicas son:
 
 El harness debe separar la ejecución de la presentación. El runner puede devolver resultados estructurados y el reporter puede convertirlos en `report.json` o `report.md`. Así, un nuevo formato de reporte no obliga a cambiar la lógica que invoca al modelo.
 
-En este proyecto, `eval/dataset.json` contiene los casos, `src/evaluation/` contiene la lógica de evaluación y `pnpm eval` inicia el proceso. Los reportes locales se generan en `eval/reports/`. Esos reportes describen una ejecución concreta y no deben confundirse con la definición del harness ni presentarse como resultados oficiales del assessment.
+En este proyecto, `eval/dataset.json` contiene los casos, `src/evaluation/` contiene la lógica de evaluación y `pnpm eval` inicia el proceso. Los reportes del fake se generan en `eval/reports/`. Esos reportes describen una ejecución concreta y no deben confundirse con la definición del harness ni presentarse como resultados oficiales del assessment. `pnpm eval` conserva un flujo reproducible con `FakeLanguageModel`: no usa Gemini, red ni credenciales, y es el flujo que usan las pruebas y CI. La evaluación real/local de Gemini está separada y se inicia manualmente con `pnpm eval:gemini`; no forma parte de `pnpm eval` ni de GitHub Actions.
+
+`pnpm eval:gemini` requiere una sesión local con `MODEL_PROVIDER=gemini`, `GEMINI_API_KEY` y `GEMINI_MODEL`. Puede consumir cuota y generar costos según el modelo, cuenta y región, además de estar sujeta a límites de tasa y contexto. El costo o usage queda `unavailable` cuando faltan datos confirmados. Sus reportes se escriben en `eval/reports/gemini/`, ignorado por Git. Como pueden contener respuestas potencialmente sensibles, se inspeccionan solo localmente y no se copian a archivos versionados, commits, logs o documentación. La documentación debe incluir únicamente ejemplos sanitizados.
 
 ### Ejemplo aplicado al proyecto
 
@@ -267,7 +269,9 @@ Estos números no incluyen cargos de red, almacenamiento, herramientas, descuent
 
 ### Adaptador Gemini
 
-Gemini es una integración optativa para pruebas manuales locales. `FakeLanguageModel` sigue siendo el proveedor determinista para evaluación, pruebas y CI. Activar `MODEL_PROVIDER=gemini` requiere `GEMINI_API_KEY`; no se usan credenciales de Copilot corporativo. El SDK oficial `@google/genai` está fijado en `1.38.0` por compatibilidad reproducible con Node.js 22. `GEMINI_MODEL` es opcional y usa `gemini-2.0-flash` por defecto.
+Gemini es una integración optativa para pruebas manuales locales. `FakeLanguageModel` sigue siendo el proveedor determinista para evaluación, pruebas y CI: `pnpm eval` no usa Gemini y GitHub Actions tampoco. La ejecución real/local se inicia manualmente con `pnpm eval:gemini`, usando `MODEL_PROVIDER=gemini`, `GEMINI_API_KEY` y `GEMINI_MODEL` en la sesión local. No se usan credenciales de Copilot corporativo ni se agrega otro proveedor.
+
+La ejecución real puede consumir cuota y generar costos. Los límites de tasa, contexto y disponibilidad dependen del modelo, la cuenta y la región, así que se debe revisar el panel de uso y definir un presupuesto personal. Los reportes Gemini se escriben en `eval/reports/gemini/`, que está ignorado por Git. Pueden contener respuestas potencialmente sensibles y solo se manejan localmente; nunca se agregan al repositorio, a commits, a logs ni a estos apuntes. Si faltan contadores de usage válidos o precios confirmados, el resultado es `unavailable`, no un cero inventado.
 
 Prueba manual, solo con una clave personal configurada en el entorno y sin guardar la salida:
 

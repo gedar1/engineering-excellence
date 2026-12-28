@@ -184,6 +184,10 @@ La CLI termina con código `0` cuando la tasa de aprobación alcanza el umbral y
 
 El comando lee el dataset sin modificarlo, ejecuta los casos dentro del alcance y escribe reportes locales en `eval/reports/report.json` y `eval/reports/report.md`. Esa carpeta está excluida de Git y no cambia el estado versionado del repositorio. GitHub Actions ejecuta este mismo gate después de las pruebas y el build. El resumen muestra los casos ejecutados, aprobados, fallidos y con error, la tasa de aprobación, el umbral, el estado del quality gate, la latencia total y promedio por caso, y el costo. El costo de `FakeLanguageModel` aparece como no disponible, porque el harness no inventa precios; el runner permite configurar un costo cuando un proveedor posterior tenga ese dato.
 
+`pnpm eval` es la evaluación reproducible del fake: no usa Gemini, red ni credenciales y debe seguir siendo el gate de CI. La evaluación real/local de Gemini es independiente y solo se inicia manualmente con `pnpm eval:gemini`; nunca se ejecuta desde GitHub Actions, tests o el comando `pnpm eval`. Para ejecutarla se requieren `GEMINI_API_KEY` y `GEMINI_MODEL` en la sesión local, además de `MODEL_PROVIDER=gemini`; usa una clave personal y no guardes ninguna de esas variables en el repositorio. Gemini puede consumir cuota, tener límites de tasa y contexto, y generar cargos según el modelo, cuenta y región. Revisa el panel de uso y define un presupuesto antes de ejecutarla.
+
+`pnpm eval:gemini` escribe sus artefactos únicamente en `eval/reports/gemini/`, un subdirectorio ignorado por Git. Los reportes locales pueden contener respuestas del modelo, por lo que deben tratarse como datos potencialmente sensibles: no se copian, comparten ni agregan al commit. Si falta usage o no se dispone de precios confirmados, el reporte muestra `unavailable`; nunca inventa ceros o costos. Los errores y la documentación no incluyen claves, prompts completos ni respuestas reales.
+
 La estrategia es determinista: un caso se aprueba cuando la respuesta y el nombre del modelo coinciden exactamente con su criterio. La tasa de aprobación mide el cumplimiento de esos criterios, no la calidad semántica de un modelo real. El harness no usa evaluadores LLM-as-a-judge, proveedores externos ni llamadas de red, por lo que la calidad, costo y comportamiento de proveedores reales quedan fuera de esta iteración.
 
 ### Tokens, costos y presupuesto del harness
@@ -196,7 +200,11 @@ Los precios de prueba se configuran explícitamente por cada 1.000 tokens: `EVAL
 
 ## Proveedor Gemini local
 
-El proveedor predeterminado es `FakeLanguageModel`; `pnpm eval`, las pruebas y CI no usan red. El adaptador real usa el SDK oficial `@google/genai` fijado exactamente en `1.38.0`, una versión declarada en `package.json` y `pnpm-lock.yaml` para mantener instalaciones reproducibles en Node.js 22. No usa ni intenta obtener credenciales o créditos corporativos de Copilot.
+El proveedor predeterminado es `FakeLanguageModel`; `pnpm eval`, las pruebas y CI no usan red. La evaluación real/local de Gemini es manual y local-only: ejecuta `pnpm eval:gemini` únicamente desde tu sesión local, con `MODEL_PROVIDER=gemini`, `GEMINI_API_KEY` y `GEMINI_MODEL` definidos. No se ejecuta en CI, en tests ni como parte de `pnpm eval`, y no se agrega ningún otro proveedor. Usa una clave personal, nunca una credencial corporativa, y no la guardes en `.env` versionado, comandos persistidos, reportes o logs.
+
+Gemini puede generar costos y está sujeto a límites de cuota, tasa, contexto y disponibilidad que dependen de la cuenta, el modelo y la región. Revisa la documentación y el panel de uso de Google antes de probarlo, define un presupuesto personal y limita las solicitudes manuales. El adaptador mide la latencia local. Solo normaliza `inputTokens`, `outputTokens` y `totalTokens` cuando Gemini entrega los tres contadores válidos, con origen `provider`; si falta cualquiera, `usage` queda `unavailable` (no se representa como cero). El contrato tampoco inventa un costo cuando no existe información de precio. Los errores normalizados contienen solo un nombre de error seguro, nunca la clave, el prompt completo ni la respuesta del proveedor.
+
+La evaluación Gemini escribe reportes solo en `eval/reports/gemini/`, ignorado por Git junto con `eval/reports/`. Trátalos como salidas locales potencialmente sensibles: no los versionas ni pegues respuestas reales en README, apuntes, issues o commits. El reporte puede conservarse temporalmente para inspección local y debe eliminarse o protegerse según la política local; la documentación y los archivos versionados contienen únicamente instrucciones sanitizadas, sin claves ni respuestas de Gemini.
 
 ### Smoke test manual, solo local
 
