@@ -3,6 +3,7 @@ import type { FastifyError } from 'fastify';
 import { config as defaultConfig, type AppConfig } from './config.js';
 import { Database } from './infrastructure/database.js';
 import { FakeLanguageModel } from './infrastructure/fake-language-model.js';
+import { GeminiLanguageModel } from './infrastructure/gemini-language-model.js';
 import { QuestionsRepository } from './repositories/questions-repository.js';
 import { questionsRoutes } from './routes/questions.js';
 import { QuestionsService } from './services/questions-service.js';
@@ -21,9 +22,14 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
   const appConfig = options.config ?? defaultConfig;
   const database = new Database(options.databasePath ?? appConfig.databasePath);
+  const languageModel =
+    options.languageModel ??
+    (appConfig.modelProvider === 'gemini'
+      ? GeminiLanguageModel.fromEnvironment()
+      : new FakeLanguageModel());
   const service = new QuestionsService(
     new QuestionsRepository(database.db),
-    options.languageModel ?? new FakeLanguageModel(),
+    languageModel,
   );
 
   app.get('/health', async () => ({ status: 'ok' }));

@@ -28,7 +28,10 @@ function evaluateCase(
   const startedAt = now();
 
   try {
-    const output = model.generate(evaluationCase.input);
+    const output = model.generate(evaluationCase.input) as Extract<
+      Awaited<ReturnType<LanguageModel['generate']>>,
+      { answer: string }
+    >;
     const latencyMs = Math.max(0, now() - startedAt);
     const passed =
       evaluationCase.criterion.type === 'exact-match' &&

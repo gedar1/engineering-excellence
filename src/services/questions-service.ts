@@ -8,8 +8,18 @@ export class QuestionsService {
     private readonly languageModel: LanguageModel,
   ) {}
 
-  ask(question: string): Question {
+  ask(question: string): Question | Promise<Question> {
     const generated = this.languageModel.generate({ question });
+    if (generated instanceof Promise) {
+      return generated.then((result) => this.persist(question, result));
+    }
+    return this.persist(question, generated);
+  }
+
+  private persist(
+    question: string,
+    generated: { answer: string; modelName: string },
+  ): Question {
     this.repository.insert({
       question,
       answer: generated.answer,

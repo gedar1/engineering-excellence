@@ -264,3 +264,7 @@ Los precios de esta iteración son opcionales y siempre explícitos: `EVAL_INPUT
 `EVAL_MAX_ESTIMATED_COST` define un límite en USD para un costo confirmado. El budget gate es independiente del quality gate: un resultado puede aprobar calidad y exceder presupuesto. Un costo `unavailable` deja el budget gate como `unavailable` y no bloquea la ejecución predeterminada. La CLI sí termina con código distinto de cero por una configuración inválida o por un presupuesto excedido.
 
 Estos números no incluyen cargos de red, almacenamiento, herramientas, descuentos, impuestos ni otros cargos de un proveedor. La medición simulada solo prepara contratos y controles; no sustituye una factura ni una medición real.
+
+### Adaptador Gemini
+
+Gemini es una integración optativa para pruebas manuales locales. FakeLanguageModel sigue siendo el proveedor determinista para evaluación y CI. Activar `MODEL_PROVIDER=gemini` requiere `GEMINI_API_KEY`; no se usan credenciales de Copilot corporativo. La respuesta usa los metadatos de uso que entrega Gemini y no inventa tokens o costos ausentes. Las llamadas pueden generar cargos y están sujetas a límites del modelo.

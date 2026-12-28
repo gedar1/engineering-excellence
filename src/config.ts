@@ -2,6 +2,8 @@ export interface AppConfig {
   databasePath: string;
   host: string;
   port: number;
+  modelProvider?: 'fake' | 'gemini';
+  geminiModel?: string;
 }
 
 const DEFAULT_DATABASE_PATH = 'data/questions.sqlite';
@@ -35,7 +37,18 @@ export function loadConfig(
     invalidConfiguration('PORT');
   }
 
-  return { databasePath, host, port };
+  const modelProvider = environment.MODEL_PROVIDER ?? 'fake';
+  if (modelProvider !== 'fake' && modelProvider !== 'gemini')
+    invalidConfiguration('MODEL_PROVIDER');
+  return {
+    databasePath,
+    host,
+    port,
+    ...(environment.MODEL_PROVIDER ? { modelProvider } : {}),
+    ...(environment.GEMINI_MODEL
+      ? { geminiModel: environment.GEMINI_MODEL }
+      : {}),
+  };
 }
 
 export const config = loadConfig();
