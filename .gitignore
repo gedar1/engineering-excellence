@@ -17,4 +17,5 @@ reports/
 *.key
 .secrets/
 secrets/
+.worktrees/
 *.log
