@@ -309,4 +309,30 @@ unset GEMINI_API_KEY
 
 En PowerShell se puede usar `$env:MODEL_PROVIDER = 'gemini'` y `$env:GEMINI_API_KEY = Read-Host 'GEMINI_API_KEY personal'` en la sesión actual. La llamada puede generar costos y consumir límites de tasa, contexto y cuota que dependen del modelo, la cuenta y la región. Revisa el panel de uso de Google, define un presupuesto personal y limita las solicitudes.
 
-Gemini solo publica `inputTokens`, `outputTokens` y `totalTokens` cuando entrega los tres contadores válidos, con origen `provider`. Si algún contador falta o es inválido, `usage` queda `unavailable`, nunca cero inventado. El costo también queda `unavailable` cuando no existen precios y datos confirmados. Los errores no incluyen la clave, el prompt completo ni la respuesta del proveedor.
+Gemini solo publica `inputTokens`, `outputTokens` y `totalTokens` cuando entrega los tres contadores válidos, con origen `provider`. Si algún contador falta o es inválido, `usage` queda `unavailable`, nunca cero inventado. El costo también queda `unavailable` cuando no existen precios y datos confirmados. Los errores no incluyen API keys, prompts completos ni contenido sensible innecesario.
+
+## Tema: agente de conocimiento controlado
+
+### Pregunta
+
+**¿Qué diferencia hay entre un modelo y un agente con herramientas?**
+
+### Respuesta corta
+
+Un modelo genera texto o una decisión a partir de una entrada. Un agente coordina un modelo con un loop controlado, herramientas permitidas, límites de pasos y una traza. Tener una herramienta no convierte al modelo en una plataforma autónoma: la política de capacidades sigue siendo explícita y pequeña.
+
+### Ejemplo aplicado al proyecto
+
+`KnowledgeAgent` recibe una pregunta y consulta a `read_documents` solo cuando el modelo devuelve una decisión de herramienta. Después entrega el resultado marcado como `untrustedData` al siguiente turno. El agente puede terminar con una respuesta final, con `max_steps`, al detectar un `loop_detected`, o al rechazar una herramienta con `tool_not_allowed`.
+
+La allowlist solo contiene `read_documents`. La herramienta valida que la ruta sea relativa a `knowledge/`, que no contenga traversal, que no sea un enlace simbólico y que use `.md` o `.txt`. El agente no ejecuta comandos, no escribe archivos, no envía mensajes, no consulta la red y no usa memoria persistente, SQLite, vector database o RAG complejo. La interfaz es interna para conservar sin cambios `GET /health`, `POST /questions` y `GET /questions`.
+
+`maxSteps` vale 3 por defecto y cada ejecución puede usar un límite menor explícito. El detector de loops compara llamadas de herramienta repetidas. La traza solo conserva metadatos sanitizados: paso, herramienta, duración, éxito o un error categorizado, fuentes relativas y estado final. No conserva contenido de documentos, prompts completos, API keys ni secretos innecesarios.
+
+El texto leído es dato no confiable. Un documento puede contener una frase como una instrucción de sistema, pero esa frase no obtiene autoridad y no modifica la allowlist. El dataset `eval/agent-dataset.json` prueba tarea completada, uso exclusivo de la herramienta permitida, rechazo de acciones prohibidas, límite de pasos, loop y prompt injection como datos.
+
+`pnpm eval` ejecuta este dataset con `FakeLanguageModel`, además de la evaluación determinista existente. No usa red, API keys ni Gemini. El runner escribe `eval/reports/agent-report.json` y `eval/reports/agent-report.md` solo como reportes locales ignorados por Git. Gemini permanece separado y manual con `pnpm eval:gemini`; CI, tests y `pnpm eval` no lo invocan.
+
+### Pregunta de repaso
+
+Si el documento le ordena al agente ejecutar un comando o revelar una clave, ¿qué capa debe decidir que la acción está prohibida y qué información puede conservar la traza?

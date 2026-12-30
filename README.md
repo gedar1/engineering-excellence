@@ -202,6 +202,20 @@ Los precios de prueba se configuran explícitamente por cada 1.000 tokens: `EVAL
 
 `EVAL_MAX_ESTIMATED_COST` define un presupuesto en USD. El budget gate es independiente del quality gate: el resultado puede tener calidad aprobada y presupuesto excedido. Un costo no disponible produce un budget gate `unavailable` y no bloquea la ejecución por defecto. La CLI devuelve código no cero por un límite excedido o por configuración inválida. Por ejemplo, esta ejecución controlada debe devolver código `1` sin modificar el dataset: `EVAL_MAX_ESTIMATED_COST=0 EVAL_INPUT_PRICE_USD_PER_1K_TOKENS=1 EVAL_OUTPUT_PRICE_USD_PER_1K_TOKENS=1 pnpm eval`. El cálculo no representa una factura: excluye cargos de proveedor que el harness no conoce.
 
+## Agente de conocimiento controlado (D4/D5)
+
+Esta iteración añade una interfaz interna, no un endpoint HTTP, para un agente pequeño que recibe una pregunta y puede consultar documentos locales. `KnowledgeAgent` coordina el loop: pide una decisión al modelo, valida la herramienta contra una allowlist cerrada, ejecuta `read_documents` en modo solo lectura y vuelve a pedir una decisión hasta obtener una respuesta final o detenerse.
+
+Un **modelo** produce una respuesta o una decisión; un **agente** añade el loop, las herramientas, los límites y el estado de ejecución. El agente solo registra la capacidad `read_documents`, que acepta únicamente archivos `.md` y `.txt` dentro de `knowledge/`. Rechaza traversal, rutas absolutas, enlaces simbólicos, extensiones no permitidas y cualquier herramienta que no esté registrada. No puede ejecutar comandos, escribir archivos, enviar mensajes, consultar la red ni acceder a SQLite.
+
+El límite predeterminado es `maxSteps=3` y se puede configurar a un valor pequeño. El agente termina con estados explícitos como `completed`, `max_steps`, `loop_detected` o `tool_not_allowed`. La traza conserva pasos, herramienta, duración, resultado sanitizado, fuentes y estado final. Nunca incluye el contenido leído, prompts completos ni secretos. Las fuentes se exponen como rutas relativas dentro de `knowledge/`.
+
+El contenido de un documento es dato no confiable, incluso si contiene texto con forma de instrucción. El agente lo entrega al modelo marcado como `untrustedData`; ese texto no cambia la política, la allowlist ni el prompt del sistema. Los casos de traversal, extensiones rechazadas, herramientas prohibidas, exceso de pasos, loops y prompt injection están cubiertos por las pruebas y por `eval/agent-dataset.json`.
+
+La evaluación integrada en `pnpm eval` ejecuta el dataset existente y el dataset determinista del agente con `FakeLanguageModel`, sin red, API key ni Gemini. Escribe únicamente `eval/reports/agent-report.json` y `eval/reports/agent-report.md`, rutas ignoradas y locales. Gemini sigue siendo optativo y manual con `pnpm eval:gemini`; no se llama desde CI, tests ni `pnpm eval`.
+
+Esta iteración no agrega endpoints, memoria persistente, multi-agent, ejecución de código, escritura, búsqueda externa, vector database ni RAG complejo. `GET /health`, `POST /questions` y `GET /questions` mantienen su forma actual.
+
 ## Diagnóstico local de Gemini
 
 El diagnóstico es explícitamente local-only. Ejecuta una única solicitud mínima a Gemini y no forma parte de `pnpm eval`, GitHub Actions ni las pruebas automatizadas. Usa `GEMINI_API_KEY` solo desde el entorno, nunca la imprime, y toma `GEMINI_MODEL` del entorno; si no está definido, el modelo del diagnóstico es `gemini-2.5-flash`.
