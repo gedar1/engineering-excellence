@@ -119,6 +119,51 @@ describe('KnowledgeAgent', () => {
     expect(result.trace.steps).toHaveLength(2);
   });
 
+  it('caps an excessive configured step limit', async () => {
+    let executions = 0;
+    const tool: Tool = {
+      name: 'read_documents',
+      execute: () => {
+        executions += 1;
+        return { success: true, output: { documents: [] } };
+      },
+    };
+    const result = await new KnowledgeAgent({
+      model: new FakeLanguageModel((input) =>
+        readCall(`step-${input.step}.md`),
+      ),
+      toolRegistry: new ToolRegistry(tool),
+      maxSteps: Number.MAX_SAFE_INTEGER,
+    }).run('bounded');
+
+    expect(executions).toBe(10);
+    expect(result.status).toBe('max_steps');
+    expect(result.trace.steps).toHaveLength(10);
+  });
+
+  it('exposes only relative Windows-safe sources', async () => {
+    const tool: Tool = {
+      name: 'read_documents',
+      execute: () => ({
+        success: true,
+        output: {
+          documents: [
+            { path: 'guide.md', content: 'data' },
+            { path: '\\\\server\\\\share.txt', content: 'secret' },
+            { path: '\\\\outside.txt', content: 'secret' },
+            { path: 'C:relative.txt', content: 'secret' },
+          ],
+        },
+      }),
+    };
+    const result = await new KnowledgeAgent({
+      model: new FakeLanguageModel([readCall()]),
+      toolRegistry: new ToolRegistry(tool),
+    }).run('sources');
+
+    expect(result.sources).toEqual(['guide.md']);
+  });
+
   it('marks document content as untrusted data and keeps it out of traces', async () => {
     const directory = await mkdtemp(
       join(tmpdir(), 'knowledge-agent-injection-'),

@@ -1,3 +1,4 @@
+import { win32 } from 'node:path';
 import type {
   Agent,
   AgentDecision,
@@ -13,6 +14,7 @@ import type {
 } from '../types/agent.js';
 
 const DEFAULT_MAX_STEPS = 3;
+const ABSOLUTE_MAX_STEPS = 10;
 const FALLBACK_ANSWER = 'The agent stopped before producing a final answer.';
 
 type KnowledgeAgentOptions = {
@@ -39,7 +41,9 @@ function isSafeSource(source: string): boolean {
   return (
     source.length > 0 &&
     !source.startsWith('/') &&
-    !/^[A-Za-z]:[\\/]/u.test(source) &&
+    !source.startsWith('\\\\') &&
+    !win32.isAbsolute(source) &&
+    !/^[A-Za-z]:/u.test(source) &&
     !source.split(/[\\/]/u).some((segment) => segment === '..')
   );
 }
@@ -196,5 +200,5 @@ export class KnowledgeAgent implements Agent {
 function normalizeMaxSteps(maxSteps: number | undefined): number {
   if (maxSteps === undefined) return DEFAULT_MAX_STEPS;
   if (!Number.isFinite(maxSteps) || maxSteps < 0) return DEFAULT_MAX_STEPS;
-  return Math.floor(maxSteps);
+  return Math.min(Math.floor(maxSteps), ABSOLUTE_MAX_STEPS);
 }
